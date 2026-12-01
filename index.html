@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#eaf4ec">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f2708d'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia' font-style='italic' text-anchor='middle' fill='white'%3E%C6%92%3C/text%3E%3C/svg%3E">
+<title>函数映射 · 小猪找妈妈 | 3D 可视化交互课堂</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-label="3D 交互场景：猪圈里的小猪与广场上的猪妈妈"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">ƒ</div>
+      <div class="brand-text">
+        <h1>函数映射 · 小猪找妈妈</h1>
+        <p>高中数学 · 空间可视化交互课堂</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-mute" class="icon-btn" aria-label="切换音效" title="音效开关">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/>
+          <path class="wave" d="M15.5 8.6a5 5 0 0 1 0 6.8M18 6.4a8.6 8.6 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path class="slash" d="M4 20L20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button id="btn-concept" class="capsule ghost concept-trigger">
+        函数概念 <span class="i-badge">i</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="scene-tags" aria-hidden="true">
+    <div class="scene-tag tag-x" id="tag-pen"><b>猪圈</b><span>定义域 X = {A,B,C,D}</span></div>
+    <div class="scene-tag tag-y" id="tag-plaza"><b>广场</b><span>陪域 Y = {1,2,3,4}</span></div>
+  </div>
+
+  <div id="hover-card" class="hover-card" role="status" aria-live="polite"></div>
+  <div id="subtitle" class="subtitle" role="status" aria-live="polite"></div>
+  <div id="hint" class="hint" role="status" hidden></div>
+  <div id="progress" class="progress" aria-label="演示进度">
+    <span class="dot" data-id="A"><i>A</i></span>
+    <span class="dot" data-id="B"><i>B</i></span>
+    <span class="dot" data-id="C"><i>C</i></span>
+    <span class="dot" data-id="D"><i>D</i></span>
+  </div>
+
+  <footer class="dock">
+    <div class="dock-buttons">
+      <button id="btn-start" class="capsule solid" disabled>① 集合出发</button>
+      <button id="btn-auto" class="capsule" disabled>② 自动演示</button>
+      <button id="btn-reset" class="capsule">③ 重置</button>
+      <button id="btn-explain" class="capsule explain-capsule">④ 映射讲解</button>
+      <button id="btn-emerge" class="capsule emerge-capsule" hidden>🌊 让小猪 D 上岸</button>
+    </div>
+    <div class="dock-tip">拖动旋转视角 · 滚轮缩放 · 悬停小猪查看特征 · 点击送它过大河找妈妈 · 再点已到位的猪可原路返回</div>
+  </footer>
+
+  <div id="scrim" class="scrim" aria-hidden="true"></div>
+
+  <section id="concept" class="concept-panel" aria-hidden="true" aria-label="高中函数概念">
+    <div class="concept-inner">
+      <div class="concept-head">
+        <div>
+          <div class="eyebrow">HIGH SCHOOL MATH · 必修一</div>
+          <h2>函数与映射，一眼看懂</h2>
+        </div>
+        <button id="btn-concept-close" class="icon-btn close" aria-label="关闭概念面板">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="concept-scroll">
+        <div class="def-card">
+          <div class="def-label">定义 · DEFINITION</div>
+          <p class="def-body">设 <b>A</b>、<b>B</b> 是两个非空集合，如果按照某一个确定的对应关系 <b>f</b>，使对于集合 A 中的<b>任意</b>一个元素 x，在集合 B 中<b>都有唯一确定</b>的元素 y 与之对应，那么就称 <b>f : A → B</b> 为从 A 到 B 的一个映射，也叫<b>函数</b>。</p>
+          <div class="formula">y = f(x)　，　x ∈ A ， f(x) ∈ B</div>
+        </div>
+
+        <div class="sec-title">把猪圈和广场翻译成集合</div>
+        <div class="set-grid">
+          <div class="set-card">
+            <div class="set-tag x">定义域 X</div>
+            <div class="set-val">{ A, B, C, D }</div>
+            <p>猪圈里的小猪，每一只都必须出发，一个都不能少</p>
+          </div>
+          <div class="set-card">
+            <div class="set-tag y">陪域 Y</div>
+            <div class="set-val">{ 1, 2, 3, 4 }</div>
+            <p>广场上的猪妈妈，允许有人没被对应到</p>
+          </div>
+        </div>
+
+        <div class="map-table">
+          <div class="map-row head"><span>自变量 x</span><span>像 f(x)</span><span>母子特征</span></div>
+          <div class="map-row"><span class="k">A</span><span class="v">1</span><span>奶白 + 黑斑，随妈妈</span></div>
+          <div class="map-row"><span class="k">B</span><span class="v">1</span><span>黑白花 + 黑斑，随妈妈</span></div>
+          <div class="map-row"><span class="k">C</span><span class="v">3</span><span>樱花粉 + 蝴蝶结，母女像</span></div>
+          <div class="map-row"><span class="k">D</span><span class="v">4</span><span>蜜桃粉 + 围兜，傻乎乎</span></div>
+        </div>
+        <div class="formula small">f(X) = { 1, 3, 4 } ⊂ Y　·　值域是陪域的子集，2 号没有原像</div>
+
+        <div class="sec-title">四条判定口诀</div>
+        <div class="rules">
+          <div class="rule"><i class="num">01</i><div><h4>唯一性：每个 x 只能有一个 y</h4><p>一只小猪只能有<b>一位</b>亲妈。D 先后认 1、2、3、4 当妈妈，属于「一对多」，<b>这样的对应不是函数</b>。</p></div></div>
+          <div class="rule"><i class="num">02</i><div><h4>允许多对一：不同 x 可有同一个 y</h4><p>A 和 B 都对应 1，完全合法——兄弟俩本来就是同一个妈妈，这不违反唯一性。</p></div></div>
+          <div class="rule"><i class="num">03</i><div><h4>陪域可以有剩余：不要求满射</h4><p>2 号妈妈没有孩子，映射依然成立。值域 {1,3,4} 只是陪域 {1,2,3,4} 的一部分。</p></div></div>
+          <div class="rule"><i class="num">04</i><div><h4>单射 / 满射 / 一一映射</h4><p>不同 x 对应不同 y 叫<b>单射</b>（本例不是，f(A)=f(B)=1）；值域等于陪域叫<b>满射</b>（本例不是）；两者都满足才叫<b>一一映射</b>。</p></div></div>
+        </div>
+
+        <div class="compare">
+          <div class="cmp bad"><div class="cmp-h">✕ 一对多 · 不是函数</div><div class="cmp-d">D → 1 ， D → 2 ， D → 3 ， D → 4</div><p>同一个 x 出现多个像，对应不唯一</p></div>
+          <div class="cmp good"><div class="cmp-h">✓ 多对一 · 是函数</div><div class="cmp-d">A → 1 ， B → 1</div><p>不同的 x 指向同一个 y，允许</p></div>
+        </div>
+        <div class="foot-note">函数三要素：定义域、对应关系、值域。判断两个函数是否相同，三者必须完全一致。</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="knowledge" class="knowledge" aria-hidden="true">
+    <div class="kn-head"><span class="kn-badge">知识点</span><button id="btn-kn-close" class="icon-btn close" aria-label="关闭知识点"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="kn-body" id="kn-body"></div>
+  </div>
+
+  <div id="loading" class="loading">
+    <div class="loader"></div>
+    <p>正在搭建世外桃源…</p>
+  </div>
+  <div id="fatal" class="fatal" hidden></div>
+</div>
+<script>
+/* 普通脚本（非 module）：用 file:// 直接双击 index.html 时也能执行。
+   ES 模块会被浏览器 CORS 策略拦截，main.js 根本不运行，加载动画就永远关不掉 ——
+   这里立刻换成说明页，避免用户以为页面卡死。 */
+(function () {
+  var URL = 'http://127.0.0.1:8123/';
+  var box = document.getElementById('loading');
+  if (!box) return;
+
+  function guide(kind) {
+    if (document.getElementById('launch-guide')) return;
+    box.classList.remove('hide');
+    /* 全部内联：file:// 下外部 style.css 也可能加载失败，不能依赖它 */
+    box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#eef7f0 0%,#f8fcf8 52%,#eaf3fb 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+    box.innerHTML = '';
+    var c = document.createElement('div');
+    c.id = 'launch-guide';
+    c.style.cssText = 'width:min(580px,calc(100vw - 36px));padding:28px 30px 24px;border-radius:26px;background:rgba(255,255,255,.88);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.95);box-shadow:0 24px 70px rgba(40,80,70,.16),0 3px 12px rgba(31,38,52,.06);text-align:center;color:#2f3a36;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+    c.innerHTML =
+      '<div style="font-size:40px;line-height:1;margin-bottom:8px">🐷</div>' +
+      '<h2 style="margin:0 0 10px;font-size:20px;font-weight:700">' +
+        (kind === 'file' ? '请用本地服务打开，不要直接双击 HTML' : '页面没能加载出来') +
+      '</h2>' +
+      '<p style="margin:0 auto 14px;max-width:460px;font-size:13px;line-height:1.85;color:#5b6660">' +
+        '这个页面用了 ES 模块、本地 three.js 和语音 mp3。浏览器安全策略禁止 <b>file://</b> 直接读取它们，' +
+        '所以双击 index.html 会一直停在「正在搭建世外桃源…」——其实代码一行都没跑起来。<b>必须经 http:// 访问。</b>' +
+      '</p>' +
+      '<div id="srv-status" style="margin:0 auto 14px;font-size:12.5px;font-weight:600;color:#7a8580">正在检测本地服务…</div>' +
+      '<a href="' + URL + '" style="display:block;margin:0 auto 10px;padding:13px 18px;border-radius:15px;text-decoration:none;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(135deg,#6fb98f,#3f9b78);box-shadow:0 10px 26px rgba(63,155,120,.28)">→ 现在打开 ' + URL + '</a>' +
+      '<button id="guide-copy" type="button" style="margin:0 auto 16px;padding:9px 16px;border:1px solid #d9e6dc;border-radius:12px;background:#f4faf6;color:#3c6b56;font-size:12.5px;font-weight:600;cursor:pointer">复制启动命令：node serve.js</button>' +
+      '<div style="padding-top:14px;border-top:1px solid #e7efe9;font-size:12.5px;line-height:2;color:#5b6660;text-align:left">' +
+        '<b style="color:#2f3a36">以后一键打开：</b>双击项目里的 <b>OPEN_PAGE.bat</b>，会自动启动服务并打开浏览器。<br>' +
+        '<b style="color:#2f3a36">手动方式：</b>在项目目录执行 <code style="padding:2px 6px;border-radius:6px;background:#eef4ef">node serve.js</code>，再访问 ' + URL + '<br>' +
+        '<b style="color:#2f3a36">注意：</b>服务器窗口要一直开着，关掉窗口就等于停止服务。' +
+      '</div>';
+    box.appendChild(c);
+
+    var st = c.querySelector('#srv-status');
+    fetch(URL, { mode: 'no-cors', cache: 'no-store' })
+      .then(function () { st.textContent = '✅ 本地服务已就绪，点上方按钮即可进入'; st.style.color = '#2e8b62'; })
+      .catch(function () { st.textContent = '若上方按钮打不开，请先双击 OPEN_PAGE.bat 启动服务'; st.style.color = '#8a6a3a'; });
+
+    c.querySelector('#guide-copy').addEventListener('click', function () {
+      var btn = this;
+      var done = function () { btn.textContent = '✓ 已复制，粘贴到项目目录的命令行即可'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText('node serve.js').then(done, fallback);
+      } else { fallback(); }
+      function fallback() {
+        var t = document.createElement('textarea');
+        t.value = 'node serve.js'; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); done(); } catch (e) { btn.textContent = '请手动输入：node serve.js'; }
+        document.body.removeChild(t);
+      }
+    });
+  }
+
+  if (location.protocol === 'file:') guide('file');
+  /* 通用兜底：20s 后仍在转圈（模块加载失败 / 服务异常）也给引导，不再无限等待 */
+  setTimeout(function () {
+    if (box.classList.contains('hide') || box.style.display === 'none') return;
+    guide('timeout');
+  }, 20000);
+})();
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
