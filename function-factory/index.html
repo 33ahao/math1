@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f7f1e4">
+<link rel="icon" href="data:,">
+<title>函数加工厂 · 3D 可视化</title>
+<script>
+  window.MathJax = {
+    startup: { typeset: false },
+    tex: { inlineMath: [['\\(', '\\)']] },
+    svg: { fontCache: 'global' },
+    options: { enableMenu: false }
+  };
+</script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/mathjax-tex-svg.js" defer></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <div id="frost"></div>
+  <div id="scene"></div>
+  <div id="grain"></div>
+  <div id="vignette"></div>
+  <div id="veil"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">ƒ</div>
+      <div class="brand-text">
+        <h1>函数加工厂</h1>
+        <p>喂进去一个 <i>x</i>，吐出来一个 <i>y</i></p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="resetBtn" class="qbtn ghost" type="button">↺&nbsp;视角复位</button>
+      <button id="haulBtn" class="qbtn ghost" type="button"><span class="bl">🚚 运走产品</span><span class="bs">🚚</span></button>
+      <button id="domainBtn" class="qbtn ghost" type="button"><span class="bl">定义域求法</span><span class="bs">定义域</span></button>
+      <button id="conceptBtn" class="qbtn primary" type="button">函数的概念</button>
+    </div>
+  </header>
+
+  <!-- 面板收起后的常驻拉手 -->
+  <button id="panelHandle" class="panel-handle" type="button" aria-label="展开规则面板">
+    <span class="ph-ico">⚙</span><span class="ph-txt">规则</span><span class="ph-arrow">▸</span>
+  </button>
+
+  <aside id="rulePanel" class="panel">
+    <div class="panel-head">
+      <span class="panel-kicker">MACHINE · 加工规则</span>
+      <button id="panelToggle" class="panel-toggle qbtn" type="button">收起 ◂</button>
+      <h2>选一台机器的脾气</h2>
+    </div>
+
+    <div class="rule-current">
+      <span class="rc-label">当前 ƒ 机器</span>
+      <div id="currentRule" class="rc-formula math"><span class="mj" data-tex="f(x)=2x+1"><i class="m">f</i>(<i class="m">x</i>) = 2<i class="m">x</i> + 1</span></div>
+      <div id="currentDesc" class="rc-desc">把 x 乘 2，再加 1</div>
+    </div>
+
+    <div id="ruleList" class="rule-list"></div>
+
+    <div class="panel-divider"></div>
+
+    <div class="custom-row">
+      <label>自己写一条加工规则 <small>高中数学写法</small></label>
+      <div class="expr-input">
+        <span class="math expr-eq"><i class="m">f</i>(<i class="m">x</i>) =</span>
+        <input id="exprInput" type="text" value="2x+1" placeholder="2x+1、x^2、√(x)、1/x、2^x" aria-label="自定义函数表达式">
+      </div>
+      <div id="exprPreview" class="expr-preview math"><span class="mj" data-tex="f(x)=2x+1"><i class="m">f</i>(<i class="m">x</i>) = 2<i class="m">x</i> + 1</span></div>
+      <div class="expr-actions">
+        <button id="applyFBtn" class="qbtn small" type="button">装到 ƒ 机器</button>
+        <button id="applyGBtn" class="qbtn small" type="button" hidden>装到 g 机器</button>
+      </div>
+      <div id="exprHint" class="expr-hint">可用 + − × ÷ ^、x²、√、|x|、sin cos tan ln log、π</div>
+    </div>
+
+    <div id="gRuleBox" class="g-box" hidden>
+      <div class="g-label">预加工 <b class="math"><i class="m">g</i></b> 的规则 <span id="gRuleName">x + 1</span></div>
+      <div id="gRuleRow" class="g-row"></div>
+      <p class="g-hint">点一下就换 g 机器的脾气；也可以用上面的式子「装到 g 机器」</p>
+    </div>
+
+    <div class="panel-divider"></div>
+
+    <div class="custom-row">
+      <label>自己配一份原料 <small>数字 / 表情 / 式子，都看成整体</small></label>
+      <div class="custom-input">
+        <span class="math"><i class="m">x</i> =</span>
+        <input id="xInput" type="text" inputmode="text" value="5" placeholder="5、🐷、x+1、√2" aria-label="自定义原料">
+        <button id="spawnBtn" class="qbtn small" type="button">生成</button>
+      </div>
+    </div>
+
+    <label class="switch-row" for="compositeToggle">
+      <span>复合加工 <b class="math"><i class="m">f</i>∘<i class="m">g</i></b></span>
+      <input type="checkbox" id="compositeToggle">
+      <span class="switch"></span>
+    </label>
+    <p class="switch-hint">开启后多一台 g 机器，原料先过 g 再过 f</p>
+  </aside>
+
+  <div id="hud" class="hud"><div id="hudLine" class="hud-line math"></div></div>
+
+  <div id="tipBar" class="tipbar">
+    <span class="tip-dot"></span>
+    <span>拖动右侧 <i class="math">x</i> 原料 → 放到传送带上 → 机器自动加工</span>
+    <span class="tip-sep">·</span>
+    <span>点「运走产品」可清空产品台</span>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- ============ 概念模块 ============ -->
+  <div id="conceptLayer" class="zoom-layer" aria-hidden="true">
+    <div class="zoom-mask" id="conceptMask"></div>
+    <div class="zoom-wrap">
+      <article class="zoom-card concept-card" id="conceptCard" role="dialog" aria-modal="true" aria-label="函数的概念">
+        <button class="close-btn qbtn" id="closeConcept" type="button" aria-label="放回">✕</button>
+
+        <div class="cc-tag">先搞懂一件事</div>
+        <h2>函数，就是个<span>「加工厂」</span></h2>
+        <p class="cc-lead">课本上的定义，读起来是这样的 ——</p>
+
+        <div class="cc-def">
+          设 <i class="math m">A</i>、<i class="math m">B</i> 是非空的实数集，如果对于集合 <i class="math m">A</i> 中的任意一个数 <i class="math m">x</i>，按照某种确定的对应关系 <i class="math m">f</i>，在集合 <i class="math m">B</i> 中都有<b>唯一确定</b>的数 <i class="math m">y</i> 和它对应，那么就称
+          <span class="mj math" data-tex="f:A\to B"><i class="m">f</i> : <i class="m">A</i> → <i class="m">B</i></span>
+          为从集合 <i class="math m">A</i> 到集合 <i class="math m">B</i> 的一个函数，记作
+          <span class="mj math" data-tex="y=f(x),\ x\in A"><i class="m">y</i> = <i class="m">f</i>(<i class="m">x</i>), <i class="m">x</i> ∈ <i class="m">A</i></span>。
+        </div>
+
+        <div class="cc-math"><span class="mj math" data-tex="f:A\to B\quad y=f(x)\quad x\in A\quad y\in B"><i class="m">f</i> : <i class="m">A</i> → <i class="m">B</i>　 <i class="m">y</i> = <i class="m">f</i>(<i class="m">x</i>)　 <i class="m">x</i> ∈ <i class="m">A</i>　 <i class="m">y</i> ∈ <i class="m">B</i></span></div>
+
+        <p class="cc-oops">定义域、值域、对应关系、唯一确定…… 光是这几个词，就够让人头大了。</p>
+
+        <div class="cc-turn">可一旦换成眼前这台 3D 加工机器，一秒就懂 <span>↓</span></div>
+
+        <div class="cc-grid">
+          <div class="cc-item"><span>自变量 <i class="math m">x</i></span><b>右边料架上的原料</b></div>
+          <div class="cc-item"><span>对应关系 <i class="math m">f</i></span><b>机器的加工规则</b></div>
+          <div class="cc-item"><span>函数值 <i class="math m">y</i></span><b>左边出炉的产品</b></div>
+          <div class="cc-item"><span>定义域 <i class="math m">A</i></span><b>机器肯收的原料范围<br><small>√ 机器就不收负数</small></b></div>
+          <div class="cc-item"><span>唯一确定</span><b>同一个 <i class="math m">x</i> 每次进去<br>出来的都是同一个 <i class="math m">y</i></b></div>
+          <div class="cc-item"><span>整体代入</span><b>喂 🐷 或 <i class="math m">x</i>+1 进去<br>就把它整个代进式子</b></div>
+        </div>
+
+        <div class="cc-quote">
+          所以 <span class="mj math" data-tex="f(x)=2x+1"><i class="m">f</i>(<i class="m">x</i>) = 2<i class="m">x</i> + 1</span> 不是什么神秘的字母组合，它只是一张<b>加工说明书</b>：把 <i class="math m">x</i> 乘 2，再加 1。<br>
+          看到 <span class="mj math" data-tex="f(3)"><i class="m">f</i>(3)</span> 别慌，问的就是：<i class="math m">x</i> = 3 喂进去，出来多少？
+          <span class="mj math" data-tex="2\times 3+1=7">2 × 3 + 1 = 7</span>
+        </div>
+
+        <button id="backBtn" class="qbtn primary cc-back" type="button">放回机器旁 →</button>
+        <div class="cc-page">01 / 概念</div>
+      </article>
+    </div>
+  </div>
+
+  <!-- ============ 抽象函数定义域模块 ============ -->
+  <div id="domainLayer" class="zoom-layer" aria-hidden="true">
+    <div class="zoom-mask" id="domainMask"></div>
+    <div class="zoom-wrap">
+      <article class="zoom-card domain-card" id="domainCard" role="dialog" aria-modal="true" aria-label="抽象函数定义域的求法">
+        <button class="close-btn qbtn" id="closeDomain" type="button" aria-label="放回">✕</button>
+
+        <div class="cc-tag">模块 02 · 定义域车间</div>
+        <h2>抽象函数的定义域，<span>就一句话</span></h2>
+        <p class="cc-lead">别背条款，回到加工厂：<em>每台机器只肯收某个范围的原料。</em></p>
+
+        <div class="dm-core">
+          <div class="dm-core-line"><b>括号里的整体</b>，必须待在<b>同一个范围</b>里。</div>
+          <div class="dm-core-sub">
+            已知 <span class="mj" data-tex="f(x)">f(x)</span> 的定义域为 <span class="mj" data-tex="D">D</span>，求 <span class="mj" data-tex="f(g(x))">f(g(x))</span> 的定义域 → 解
+            <span class="mj" data-tex="g(x)\in D">g(x) ∈ D</span>，解出的 <span class="mj" data-tex="x">x</span> 才是答案。
+          </div>
+        </div>
+
+        <div class="dm-analogy">
+          <div class="dm-a-item"><span>ƒ 机器</span><b>只收某一范围的原料</b></div>
+          <div class="dm-a-item"><span>g 机器</span><b>先把 x 加工成 g(x)</b></div>
+          <div class="dm-a-item"><span>串联起来</span><b>g(x) 必须落进 ƒ 的收料范围</b></div>
+        </div>
+
+        <div class="dm-tabs">
+          <button class="dm-tab active" data-tab="outer" type="button">① 已知 ƒ(x)，求 ƒ(g(x))</button>
+          <button class="dm-tab" data-tab="inner" type="button">② 已知 ƒ(g(x))，求 ƒ(x)</button>
+        </div>
+
+        <div class="dm-lab">
+          <div class="dm-controls">
+            <label id="dmRangeLabel">ƒ 的收料范围 [ <input id="domA" type="number" value="0" step="0.5"> , <input id="domB" type="number" value="4" step="0.5"> ]</label>
+            <label>内层 <i class="math m">g</i>(<i class="math m">x</i>) =
+              <select id="domG">
+                <option value="linear">2x + 1</option>
+                <option value="shift">x − 1</option>
+                <option value="square">x²</option>
+                <option value="sqrt">√x</option>
+                <option value="inv">1/x</option>
+              </select>
+            </label>
+            <button id="domRun" class="qbtn small primary" type="button">开始筛选 →</button>
+          </div>
+
+          <div class="dm-belt-wrap">
+            <div class="dm-belt" id="domBelt"></div>
+            <div class="dm-gate"><span id="dmGateLabel">0 ≤ g(x) ≤ 4</span></div>
+          </div>
+
+          <div class="dm-result" id="domResult"><span class="dm-placeholder">点「开始筛选 →」，看哪些 x 能过关</span></div>
+        </div>
+
+        <div class="dm-examples">
+          <div class="dm-ex"><span>例 1 · 整体代入（最常见）</span>
+            <p>设 <span class="mj" data-tex="f(x)">f(x)</span> 定义域为 <span class="mj" data-tex="[0,4]">[0,4]</span>，求 <span class="mj" data-tex="f(2x+1)">f(2x+1)</span> 的定义域。</p>
+            <b><span class="mj" data-tex="0\le 2x+1\le 4\Rightarrow -\frac{1}{2}\le x\le \frac{3}{2}">0 ≤ 2x+1 ≤ 4 ⇒ −1/2 ≤ x ≤ 3/2</span></b>
+          </div>
+          <div class="dm-ex"><span>例 2 · 反过来求值域</span>
+            <p>设 <span class="mj" data-tex="f(2x+1)">f(2x+1)</span> 定义域为 <span class="mj" data-tex="[0,1]">[0,1]</span>，求 <span class="mj" data-tex="f(x)">f(x)</span> 的定义域。</p>
+            <b><span class="mj" data-tex="x\in[0,1]\Rightarrow 2x+1\in[1,3]">x ∈ [0,1] ⇒ 2x+1 ∈ [1,3]</span></b>
+          </div>
+          <div class="dm-ex"><span>例 3 · 别忘了自己也要有意义</span>
+            <p>设 <span class="mj" data-tex="f(x)">f(x)</span> 定义域为 <span class="mj" data-tex="[-1,1]">[−1,1]</span>，求 <span class="mj" data-tex="f(\sqrt{x})">f(√x)</span> 的定义域。</p>
+            <b><span class="mj" data-tex="x\ge 0,\ -1\le\sqrt{x}\le 1\Rightarrow x\in[0,1]">x ≥ 0 且 −1 ≤ √x ≤ 1 ⇒ x ∈ [0,1]</span></b>
+          </div>
+        </div>
+
+        <div class="dm-motto">记住这句：<b>不管括号里多复杂，它始终待在原来那个范围里；反过来求 ƒ(x) 时，就去求「括号整体」的值域。</b></div>
+
+        <button id="backDomain" class="qbtn primary cc-back" type="button">← 放回加工厂</button>
+        <div class="cc-page">02 / 定义域</div>
+      </article>
+    </div>
+  </div>
+
+  <div id="loading" class="loading"><span class="load-gear">⚙</span> 正在组装加工机器…</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
