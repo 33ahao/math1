@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数列机器 · 中项实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+:root{
+  --spring: cubic-bezier(.34,1.56,.64,1);
+  --ink:#3a4a5f;
+  --machine-white:#f7f5f0;
+  --screen:#5e8296;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:"ZCOOL KuaiLe","PingFang SC","Yuanti SC",sans-serif;
+  color:var(--ink);
+  overflow-x:hidden;
+  min-height:100dvh;
+  background:linear-gradient(180deg,#fdeee4 0%,#fdeef3 30%,#e8f3fd 70%,#dff0ff 100%);
+  position:relative;
+}
+
+/* ============ 动漫风背景层 ============ */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.cloud{position:absolute;background:#fff;border-radius:100px;opacity:.85;filter:blur(1px);animation:drift linear infinite}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud.c1{width:130px;height:42px;top:12%;left:-160px;animation-duration:65s}
+.cloud.c1::before{width:55px;height:55px;top:-26px;left:22px}
+.cloud.c1::after{width:38px;height:38px;top:-16px;left:66px}
+.cloud.c2{width:100px;height:34px;top:26%;left:-120px;animation-duration:85s;animation-delay:-30s;opacity:.7}
+.cloud.c2::before{width:44px;height:44px;top:-20px;left:16px}
+.cloud.c2::after{width:30px;height:30px;top:-12px;left:52px}
+.cloud.c3{width:160px;height:48px;top:6%;left:-200px;animation-duration:100s;animation-delay:-60s;opacity:.6}
+.cloud.c3::before{width:64px;height:64px;top:-30px;left:28px}
+.cloud.c3::after{width:44px;height:44px;top:-18px;left:82px}
+@keyframes drift{to{transform:translateX(calc(100vw + 400px))}}
+.star{position:absolute;color:#ffc94d;animation:twinkle 2.6s ease-in-out infinite;font-size:18px}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.7) rotate(0deg)}50%{opacity:1;transform:scale(1.15) rotate(20deg)}}
+.petal{position:absolute;width:14px;height:11px;background:linear-gradient(135deg,#ffc7d9,#ff9ebd);border-radius:80% 0 80% 0;opacity:.75;animation:fall linear infinite}
+@keyframes fall{
+  0%{transform:translate(0,-5vh) rotate(0deg)}
+  100%{transform:translate(-90px,108vh) rotate(560deg)}
+}
+.rainbow{position:absolute;top:-70px;right:-70px;width:280px;height:280px;border-radius:50%;
+  background:conic-gradient(from 200deg,#ffd3e0,#fff3c4,#cdeed9,#cbe4ff,#e6d6ff,#ffd3e0);
+  opacity:.35;filter:blur(18px);animation:spinSlow 30s linear infinite}
+@keyframes spinSlow{to{transform:rotate(360deg)}}
+
+/* ============ 顶部标题 ============ */
+header{position:relative;z-index:2;text-align:center;padding:18px 16px 4px}
+header h1{font-size:clamp(22px,4vw,34px);letter-spacing:4px;
+  background:linear-gradient(90deg,#ff6b6b,#f78fb3,#5f8dd3);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 rgba(255,255,255,.9))}
+header p{font-size:13px;color:#8a97ab;letter-spacing:2px;margin-top:4px}
+
+/* 顶部右侧重置按钮 */
+.top-actions{position:fixed;top:14px;right:16px;z-index:20;display:flex;gap:10px}
+.pill-btn{
+  font-family:inherit;font-size:15px;letter-spacing:1px;cursor:pointer;
+  padding:8px 18px;border-radius:999px;border:2px solid #ffb0b0;
+  background:rgba(255,255,255,.85);color:#e2607a;
+  box-shadow:0 4px 14px rgba(226,96,122,.18),inset 0 -3px 0 rgba(226,96,122,.12);
+  transition:transform .35s var(--spring),box-shadow .3s,opacity .3s;
+}
+.pill-btn:hover{transform:translateY(-3px) scale(1.05);box-shadow:0 8px 20px rgba(226,96,122,.3)}
+.pill-btn:active{transform:scale(.94)}
+.pill-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+/* ============ 数列机器 ============ */
+.stage{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;padding:10px 16px 8px}
+.machine{position:relative;width:min(480px,88vw);animation:bob 5s ease-in-out infinite;transform-origin:center}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.machine.working .gear{animation-duration:1.2s}
+.machine.working .gear.g2{animation-duration:1.2s}
+
+/* 顶部管道与牌子 */
+.pipes{position:relative;height:86px;display:flex;justify-content:space-between;padding:0 34px}
+.pipe{position:relative;width:56px;height:64px;align-self:flex-end}
+.pipe .stem{position:absolute;bottom:0;left:16px;width:24px;height:36px;background:linear-gradient(90deg,#c9cfd6,#e8ecf0,#c9cfd6);border-radius:6px 6px 0 0}
+.pipe .horn{position:absolute;bottom:30px;left:2px;width:52px;height:40px;
+  background:linear-gradient(135deg,#dfe4ea,#b9c1cb);
+  border-radius:60% 60% 30% 30%/100% 100% 20% 20%;
+  clip-path:polygon(0 100%,30% 0,70% 0,100% 100%,72% 100%,60% 45%,40% 45%,28% 100%)}
+.sign{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.sign .board{background:#fff;border:3px solid #dfe4ea;border-radius:12px;padding:4px 18px;font-size:26px;color:#3a4a5f;letter-spacing:6px;box-shadow:0 4px 10px rgba(0,0,0,.08)}
+.sign .pole{width:6px;height:26px;background:#d3d9e0}
+
+/* 机身 */
+.body{position:relative;background:linear-gradient(160deg,#fdfcf9,var(--machine-white) 60%,#eeeae2);
+  border-radius:42px;padding:44px 26px 26px;
+  box-shadow:0 18px 40px rgba(120,130,150,.25),inset 0 2px 0 #fff,inset 0 -6px 12px rgba(180,175,160,.35);
+  border:2px solid #e8e4da}
+.eye{position:absolute;top:-16px;width:34px;height:34px;background:#fff;border-radius:50%;
+  box-shadow:0 3px 8px rgba(0,0,0,.12),inset 0 -3px 5px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center}
+.eye::after{content:"";width:13px;height:13px;background:radial-gradient(circle at 35% 35%,#5a6b80,#26303e);border-radius:50%;animation:look 6s ease-in-out infinite}
+.eye.e1{left:calc(50% - 54px)}
+.eye.e2{left:calc(50% + 20px)}
+@keyframes look{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,2px)}50%{transform:translate(-3px,1px)}75%{transform:translate(2px,-2px)}}
+
+/* 屏幕 */
+.screen{position:relative;background:linear-gradient(170deg,#6d92a6,var(--screen) 55%,#4e7185);
+  border-radius:22px;height:170px;overflow:hidden;
+  box-shadow:inset 0 4px 14px rgba(0,0,0,.3),inset 0 -2px 6px rgba(255,255,255,.12);
+  border:3px solid #41606f}
+.rivet{position:absolute;width:12px;height:12px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f2f6f9,#9fb2bf);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.rivet.r1{top:7px;left:9px}.rivet.r2{top:7px;right:9px}.rivet.r3{bottom:7px;left:9px}.rivet.r4{bottom:7px;right:9px}
+.gears{position:absolute;left:14px;bottom:30px;display:flex;align-items:flex-end;gap:2px}
+.gear{animation:gearSpin 6s linear infinite;transform-origin:center;filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))}
+.gear.g2{animation-direction:reverse;animation-duration:6s;margin-bottom:26px;margin-left:-10px}
+@keyframes gearSpin{to{transform:rotate(360deg)}}
+.conveyor{position:absolute;left:14px;right:14px;bottom:14px;height:16px;border-radius:10px;
+  background:linear-gradient(180deg,#b8c6d0,#8fa5b3);
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+.conveyor::after{content:"";position:absolute;inset:3px;border-radius:8px;
+  background-image:radial-gradient(circle 5px at 10px 50%,#f4f8fb 98%,transparent);
+  background-size:34px 100%;background-repeat:repeat-x;
+  animation:belt 1.6s linear infinite}
+@keyframes belt{to{background-position-x:34px}}
+.screen-glow{position:absolute;inset:0;background:radial-gradient(ellipse at 70% 20%,rgba(255,255,255,.18),transparent 55%);pointer-events:none}
+
+/* 名牌与装饰按钮 */
+.nameplate{position:absolute;left:26px;bottom:-14px;background:linear-gradient(180deg,#f5e9c8,#e9d9ac);
+  border:2px solid #d8c48c;border-radius:10px;padding:6px 22px;font-size:20px;letter-spacing:4px;color:#6b5a33;
+  box-shadow:0 4px 10px rgba(0,0,0,.15)}
+.knobs{position:absolute;right:24px;bottom:-10px;display:flex;gap:10px}
+.knob{width:22px;height:22px;border-radius:50%;box-shadow:0 3px 6px rgba(0,0,0,.2),inset 0 -2px 3px rgba(0,0,0,.15)}
+.knob.k1{background:radial-gradient(circle at 35% 30%,#ffd9a0,#f0a860)}
+.knob.k2{background:radial-gradient(circle at 35% 30%,#c9ecdf,#8fd0b8)}
+.legs{position:absolute;left:0;right:0;bottom:-22px;display:flex;justify-content:space-between;padding:0 60px;z-index:-1}
+.leg{width:16px;height:26px;background:linear-gradient(180deg,#dfe3e8,#c3cad2);border-radius:0 0 8px 8px}
+
+/* ============ 小球区 ============ */
+.ball-zone{position:relative;z-index:2;min-height:190px;display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 12px 10px}
+.ball-row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(6px,1.6vw,18px);max-width:900px}
+.hint{font-size:16px;color:#97a5b8;letter-spacing:2px;animation:hintPulse 2.4s ease-in-out infinite}
+@keyframes hintPulse{0%,100%{opacity:.5}50%{opacity:1}}
+
+.ball-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;will-change:transform}
+.ball-tag{font-size:15px;color:#e2607a;letter-spacing:1px;transition:color .3s}
+.ball{
+  position:relative;width:clamp(56px,8.5vw,80px);height:clamp(56px,8.5vw,80px);border-radius:50%;
+  border:3px solid #bcd6ea;cursor:pointer;
+  background:radial-gradient(circle at 32% 28%,#ffffff 0%,#eef7ff 40%,#d6ebfb 100%);
+  box-shadow:0 6px 16px rgba(90,140,190,.25),inset 0 -6px 10px rgba(140,180,220,.25),inset 0 3px 6px #fff;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .4s var(--spring),box-shadow .35s,border-color .3s,background .4s;
+  will-change:transform;
+}
+.ball .num{font-family:"Baloo 2","ZCOOL KuaiLe",sans-serif;font-weight:800;
+  font-size:clamp(19px,3vw,28px);color:#2b6cb0;transition:color .3s;line-height:1;
+  text-shadow:0 1px 0 #fff}
+.ball:hover{transform:translateY(-10px) scale(1.1) rotate(-4deg);
+  box-shadow:0 16px 30px rgba(90,140,190,.4),0 0 0 6px rgba(150,200,255,.25),inset 0 -6px 10px rgba(140,180,220,.25);
+  border-color:#7fb3e8}
+.ball:active{transform:translateY(-4px) scale(1.02)}
+.ball-wrap.selected .ball-tag{color:#b04de0}
+.ball.selected{
+  background:linear-gradient(140deg,#f093fb 0%,#f5576c 55%,#fda085 100%);
+  border-color:#ffd6ec;transform:translateY(-6px) scale(1.06);
+  box-shadow:0 12px 28px rgba(240,110,170,.5),0 0 0 7px rgba(240,147,251,.22),inset 0 3px 8px rgba(255,255,255,.6);
+}
+.ball.selected .num{color:#fff;text-shadow:0 2px 6px rgba(160,40,90,.5)}
+.ball.selected::after{content:"✓";position:absolute;top:-6px;right:-4px;width:22px;height:22px;border-radius:50%;
+  background:#fff;color:#f5576c;font-size:13px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 6px rgba(0,0,0,.2);animation:pop .4s var(--spring)}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.ball.dimmed{opacity:.45;filter:saturate(.4)}
+
+/* 中项小球 */
+.mid-row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(6px,1.6vw,16px);min-height:0}
+.mid-row:not(:empty){padding:14px 20px;border-radius:26px;background:rgba(255,255,255,.45);
+  box-shadow:inset 0 0 0 2px rgba(255,200,120,.35);backdrop-filter:blur(4px);animation:pop .45s var(--spring)}
+.mid-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+.mid-tag{font-size:14px;color:#d98a1f;letter-spacing:1px}
+.mid-ball{
+  width:clamp(52px,7.5vw,72px);height:clamp(52px,7.5vw,72px);border-radius:50%;
+  border:3px solid #ffe3ae;
+  background:radial-gradient(circle at 32% 26%,#fffbe9 0%,#ffe9a8 45%,#ffc46b 100%);
+  box-shadow:0 8px 20px rgba(230,160,60,.45),0 0 18px rgba(255,200,90,.55),inset 0 3px 6px #fff;
+  display:flex;align-items:center;justify-content:center;cursor:default;
+  animation:midGlow 2s ease-in-out infinite;
+}
+@keyframes midGlow{0%,100%{box-shadow:0 8px 20px rgba(230,160,60,.45),0 0 12px rgba(255,200,90,.4),inset 0 3px 6px #fff}
+  50%{box-shadow:0 8px 24px rgba(230,160,60,.6),0 0 26px rgba(255,200,90,.8),inset 0 3px 6px #fff}}
+.mid-ball .num{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(16px,2.6vw,23px);color:#9a5b00;text-shadow:0 1px 0 #fff}
+
+/* 公式卡 */
+.formula{min-height:30px;font-size:clamp(14px,2.4vw,19px);color:#5f8dd3;letter-spacing:1px;
+  background:rgba(255,255,255,.65);border-radius:999px;padding:6px 22px;
+  box-shadow:0 3px 10px rgba(120,150,200,.15);opacity:0;transform:scale(.7);transition:all .45s var(--spring)}
+.formula.show{opacity:1;transform:scale(1)}
+
+/* ============ 底部功能栏 ============ */
+.toolbar{
+  position:fixed;left:50%;bottom:20px;z-index:20;transform:translateX(-50%);
+  display:flex;align-items:center;gap:clamp(8px,2vw,20px);
+  background:rgba(255,255,255,.82);backdrop-filter:blur(12px);
+  border:2.5px solid #7a8698;border-radius:999px;padding:12px clamp(14px,3vw,30px);
+  box-shadow:0 14px 34px rgba(90,110,140,.3);
+  transition:transform .55s var(--spring),opacity .4s;
+  transform-origin:50% 100%;
+}
+.toolbar.hidden-bar{transform:translateX(-50%) translateY(130%) scale(.5);opacity:0;pointer-events:none}
+.tb-btn{
+  font-family:inherit;font-size:clamp(14px,2.2vw,17px);letter-spacing:1px;cursor:pointer;
+  padding:9px clamp(12px,2.4vw,24px);border-radius:999px;border:2.5px solid #7a8698;background:#fff;color:#e2607a;
+  transition:transform .35s var(--spring),box-shadow .3s,background .3s,color .3s,border-color .3s;
+  box-shadow:inset 0 -3px 0 rgba(122,134,152,.18);
+}
+.tb-btn:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 8px 18px rgba(122,134,152,.28)}
+.tb-btn:active{transform:scale(.93)}
+.tb-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.tb-btn.gen:hover{border-color:#5f8dd3;color:#5f8dd3}
+.tb-btn.op:hover{border-color:#f0a860;color:#f0a860}
+.tb-btn.active-op{background:linear-gradient(140deg,#fda085,#f6d365);border-color:#f0a860;color:#fff}
+.collapse-btn{width:34px;height:34px;border-radius:50%;border:2px solid #c3cad2;background:#f4f6f8;color:#7a8698;
+  font-size:15px;cursor:pointer;transition:transform .35s var(--spring)}
+.collapse-btn:hover{transform:scale(1.15) rotate(180deg)}
+.expand-fab{
+  position:fixed;left:16px;bottom:22px;z-index:19;transform:scale(0);
+  transform-origin:0 100%;
+  font-family:inherit;font-size:14px;letter-spacing:2px;cursor:pointer;
+  padding:10px 22px;border-radius:999px;border:2px solid #c3cad2;
+  background:rgba(255,255,255,.9);color:#7a8698;box-shadow:0 8px 20px rgba(90,110,140,.25);
+  transition:transform .55s var(--spring);
+}
+.expand-fab.show{transform:scale(1)}
+.expand-fab:hover{color:#5f8dd3;border-color:#5f8dd3}
+
+/* 提示 toast */
+.toast{position:fixed;top:64px;left:50%;z-index:50;transform:translate(-50%,-16px) scale(.8);opacity:0;
+  background:rgba(58,74,95,.92);color:#fff;font-size:14px;letter-spacing:1px;
+  padding:9px 22px;border-radius:999px;pointer-events:none;transition:all .4s var(--spring)}
+.toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+
+/* 合并闪光 */
+.flash{position:fixed;z-index:40;width:20px;height:20px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0%,rgba(255,220,130,.9) 40%,transparent 70%)}
+
+.ghost{position:fixed;z-index:39;pointer-events:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:3px solid #ffd6ec;background:linear-gradient(140deg,#f093fb,#f5576c);
+  color:#fff;font-family:"Baloo 2",sans-serif;font-weight:800;
+  box-shadow:0 0 20px rgba(240,110,170,.6)}
+
+@media (max-width:560px){
+  .top-actions{top:auto;bottom:96px;right:12px;flex-direction:column}
+  .machine{animation:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.15s !important}
+}
+</style>
+</head>
+<body>
+
+<!-- 背景 -->
+<div class="bg" id="bg">
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <div class="rainbow"></div>
+</div>
+
+<div class="top-actions">
+  <button class="pill-btn" id="btnResetSeq">数列重置</button>
+  <button class="pill-btn" id="btnResetSum">求和重置</button>
+</div>
+
+<header>
+  <h1>✦ 数列机器 · 中项实验室 ✦</h1>
+  <p>生成数列 → 点小球 → 求和 / 求积 → 发现中项的秘密</p>
+</header>
+
+<!-- 机器 -->
+<div class="stage">
+  <div class="machine" id="machine">
+    <div class="pipes">
+      <div class="pipe"><div class="horn"></div><div class="stem"></div></div>
+      <div class="sign"><div class="board">数列</div><div class="pole"></div></div>
+      <div class="pipe"><div class="horn"></div><div class="stem"></div></div>
+    </div>
+    <div class="body">
+      <div class="eye e1"></div><div class="eye e2"></div>
+      <div class="screen" id="screen">
+        <span class="rivet r1"></span><span class="rivet r2"></span>
+        <span class="rivet r3"></span><span class="rivet r4"></span>
+        <div class="gears">
+          <div class="gear g1" id="gear1"></div>
+          <div class="gear g2" id="gear2"></div>
+        </div>
+        <div class="conveyor"></div>
+        <div class="screen-glow"></div>
+      </div>
+      <div class="nameplate">数列机器</div>
+      <div class="knobs"><span class="knob k1"></span><span class="knob k2"></span></div>
+      <div class="legs"><span class="leg"></span><span class="leg"></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 小球区 -->
+<div class="ball-zone">
+  <div class="ball-row" id="ballRow"></div>
+  <div class="hint" id="hint">点下方「等差数列」或「等比数列」，让机器吐出小球吧 ✨</div>
+  <div class="mid-row" id="midRow"></div>
+  <div class="formula" id="formula"></div>
+</div>
+
+<!-- 底部功能栏 -->
+<div class="toolbar" id="toolbar">
+  <button class="tb-btn gen" id="btnArith">等差数列</button>
+  <button class="tb-btn gen" id="btnGeom">等比数列</button>
+  <button class="tb-btn op" id="btnSum">求和</button>
+  <button class="tb-btn op" id="btnProd">求积</button>
+  <button class="collapse-btn" id="btnCollapse" title="收起功能栏">▾</button>
+</div>
+<button class="expand-fab" id="btnExpand">⚙ 展开功能栏</button>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const SUB="₀₁₂₃₄₅₆₇₈₉";
+const subIdx=n=>{ // 下标格式化：3 -> ₃ , 3.5 -> ₃.₅
+  const s=String(n);
+  return s.split("").map(c=>c==="."?".":(SUB[+c]||c)).join("");
+};
+const fmt=v=>{
+  if(Math.abs(v-Math.round(v))<1e-9) return String(Math.round(v));
+  return (Math.round(v*100)/100).toString();
+};
+
+/* ---------- 背景星星与花瓣 ---------- */
+(function decorate(){
+  const bg=$("#bg");
+  const starChars=["✦","✧","★","✩"];
+  for(let i=0;i<10;i++){
+    const s=document.createElement("span");
+    s.className="star";s.textContent=starChars[i%4];
+    s.style.left=(5+Math.random()*90)+"%";
+    s.style.top=(3+Math.random()*60)+"%";
+    s.style.fontSize=(12+Math.random()*14)+"px";
+    s.style.animationDelay=(Math.random()*2.6)+"s";
+    bg.appendChild(s);
+  }
+  for(let i=0;i<8;i++){
+    const p=document.createElement("span");
+    p.className="petal";
+    p.style.left=(Math.random()*100)+"%";
+    p.style.animationDuration=(9+Math.random()*8)+"s";
+    p.style.animationDelay=(-Math.random()*12)+"s";
+    p.style.transform=`scale(${.7+Math.random()*.7})`;
+    bg.appendChild(p);
+  }
+})();
+
+/* ---------- 齿轮 ---------- */
+function gearSVG(size,color,teeth){
+  const r=size/2,toothW=size*.14,toothH=size*.16;
+  let rects="";
+  for(let i=0;i<teeth;i++){
+    rects+=`<rect x="${r-toothW/2}" y="${r*.06}" width="${toothW}" height="${toothH}" rx="3" fill="${color}" transform="rotate(${i*360/teeth} ${r} ${r})"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    ${rects}
+    <circle cx="${r}" cy="${r}" r="${r*.62}" fill="${color}"/>
+    <circle cx="${r}" cy="${r}" r="${r*.62}" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="2"/>
+    <circle cx="${r}" cy="${r}" r="${r*.26}" fill="#fdfcf9"/>
+  </svg>`;
+}
+$("#gear1").innerHTML=gearSVG(74,"#e8cf7a",10);
+$("#gear2").innerHTML=gearSVG(52,"#cfe4da",9);
+
+/* ---------- 状态 ---------- */
+const state={
+  type:null,        // 'arith' | 'geom'
+  seq:[],           // 9 个数
+  selected:new Set(),
+  middles:[],       // {label,value}
+  busy:false
+};
+
+const ballRow=$("#ballRow"),midRow=$("#midRow"),hint=$("#hint"),formula=$("#formula");
+const machine=$("#machine"),screenEl=$("#screen");
+
+function toast(msg){
+  const t=$("#toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.remove("show"),1800);
+}
+function refreshButtons(){
+  const hasSeq=state.seq.length>0;
+  $("#btnSum").disabled=!hasSeq||state.busy;
+  $("#btnProd").disabled=!hasSeq||state.busy;
+  $("#btnResetSeq").disabled=!hasSeq||state.busy;
+  $("#btnResetSum").disabled=state.middles.length===0||state.busy;
+}
+
+/* ---------- 随机数列 ---------- */
+function randArith(){
+  const a1=1+Math.floor(Math.random()*8);          // 1..8
+  const d=1+Math.floor(Math.random()*5);           // 1..5
+  return Array.from({length:9},(_,i)=>a1+i*d);
+}
+function randGeom(){
+  const a1=1+Math.floor(Math.random()*3);          // 1..3
+  const q=Math.random()<.75?2:3;
+  return Array.from({length:9},(_,i)=>a1*Math.pow(q,i));
+}
+
+/* ---------- 屏幕中心点 ---------- */
+function screenCenter(){
+  const r=screenEl.getBoundingClientRect();
+  return {x:r.left+r.width/2,y:r.top+r.height/2};
+}
+
+/* ---------- 生成数列 ---------- */
+async function generate(type){
+  if(state.busy)return;
+  state.busy=true;refreshButtons();
+  // 若已有内容，先吸回机器
+  if(state.seq.length||state.middles.length){await retractAll(false);}
+  state.type=type;
+  state.seq=type==="arith"?randArith():randGeom();
+  state.selected.clear();state.middles=[];
+  formula.classList.remove("show");formula.textContent="";
+  hint.style.display="none";
+  machine.classList.add("working");
+  await wait(500);
+
+  const c=screenCenter();
+  ballRow.innerHTML="";
+  const wraps=state.seq.map((v,i)=>{
+    const w=document.createElement("div");
+    w.className="ball-wrap";w.dataset.idx=i;
+    w.innerHTML=`<span class="ball-tag">a${subIdx(i+1)}</span>
+      <button class="ball" aria-label="第${i+1}项，值为${v}"><span class="num">${fmt(v)}</span></button>`;
+    w.querySelector(".ball").addEventListener("click",()=>toggleSelect(i));
+    ballRow.appendChild(w);
+    return w;
+  });
+  // 苹果式：从机器中心放大弹出，错峰
+  wraps.forEach((w,i)=>{
+    const r=w.getBoundingClientRect();
+    const dx=c.x-(r.left+r.width/2),dy=c.y-(r.top+r.height/2);
+    w.animate([
+      {transform:`translate(${dx}px,${dy}px) scale(0)`,opacity:0},
+      {transform:`translate(${dx*.15}px,${dy*.15}px) scale(1.12)`,opacity:1,offset:.72},
+      {transform:"translate(0,0) scale(1)",opacity:1}
+    ],{duration:620,delay:i*70,easing:"cubic-bezier(.34,1.56,.64,1)",fill:"backwards"});
+  });
+  await wait(620+9*70);
+  machine.classList.remove("working");
+  state.busy=false;refreshButtons();
+}
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+
+/* ---------- 选中 ---------- */
+function toggleSelect(i){
+  if(state.busy||!state.seq.length)return;
+  const wrap=ballRow.children[i],ball=wrap.querySelector(".ball");
+  if(state.selected.has(i)){
+    state.selected.delete(i);
+    wrap.classList.remove("selected");ball.classList.remove("selected");
+  }else{
+    state.selected.add(i);
+    wrap.classList.add("selected");ball.classList.add("selected");
+    ball.animate([
+      {transform:"translateY(-6px) scale(1.06)"},
+      {transform:"translateY(-14px) scale(1.18)"},
+      {transform:"translateY(-6px) scale(1.06)"}
+    ],{duration:380,easing:"cubic-bezier(.34,1.56,.64,1)"});
+  }
+}
+
+/* ---------- 求和 / 求积 ---------- */
+async function doOp(kind){ // kind: 'sum' | 'prod'
+  if(state.busy)return;
+  const idxs=[...state.selected].sort((a,b)=>a-b);
+  if(idxs.length<2){toast("请先点击选择至少 2 个小球哦");return;}
+  state.busy=true;refreshButtons();
+
+  const vals=idxs.map(i=>state.seq[i]);
+  const count=idxs.length;
+  const meanIdx=idxs.reduce((s,i)=>s+i+1,0)/count;   // 平均项号
+  let total,midVal;
+  if(kind==="sum"){
+    total=vals.reduce((s,v)=>s+v,0);
+    midVal=total/count;
+  }else{
+    total=vals.reduce((s,v)=>s*v,1);
+    midVal=Math.pow(total,1/count);
+  }
+  const meanIdxLabel=Math.abs(meanIdx-Math.round(meanIdx))<1e-9?String(Math.round(meanIdx)):meanIdx.toFixed(1);
+  const midLabel="a"+subIdx(meanIdxLabel);
+
+  // 1. 计算合并点
+  const rects=idxs.map(i=>ballRow.children[i].querySelector(".ball").getBoundingClientRect());
+  const cx=rects.reduce((s,r)=>s+r.left+r.width/2,0)/count;
+  const cy=rects.reduce((s,r)=>s+r.top+r.height/2,0)/count;
+
+  // 2. 幽灵小球飞向合并点
+  const ghosts=idxs.map((i,k)=>{
+    const r=rects[k];
+    const g=document.createElement("div");
+    g.className="ghost";g.style.cssText+=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;font-size:${r.width*.32}px`;
+    g.textContent=fmt(vals[k]);
+    document.body.appendChild(g);
+    g.animate([
+      {transform:"translate(0,0) scale(1)",opacity:1},
+      {transform:`translate(${cx-(r.left+r.width/2)}px,${cy-(r.top+r.height/2)}px) scale(.25)`,opacity:.9}
+    ],{duration:520,delay:k*60,easing:"cubic-bezier(.5,0,.75,0)",fill:"forwards"});
+    return g;
+  });
+  // 原球轻轻一沉（不消失、不变色）
+  idxs.forEach(i=>{
+    const b=ballRow.children[i].querySelector(".ball");
+    b.animate([{transform:"translateY(-6px) scale(1.06)"},{transform:"translateY(-2px) scale(.97)"},{transform:"translateY(-6px) scale(1.06)"}],
+      {duration:700,easing:"ease-in-out"});
+  });
+  await wait(520+count*60);
+  ghosts.forEach(g=>g.remove());
+
+  // 3. 合并闪光
+  const flash=document.createElement("div");
+  flash.className="flash";flash.style.left=(cx-10)+"px";flash.style.top=(cy-10)+"px";
+  document.body.appendChild(flash);
+  flash.animate([{transform:"scale(0)",opacity:1},{transform:"scale(9)",opacity:0}],{duration:600,easing:"ease-out"});
+  setTimeout(()=>flash.remove(),620);
+
+  // 4. 生成中项小球（数量 = 选中数量，每个值 = 总和/数量）
+  state.middles=Array.from({length:count},()=>({label:midLabel,value:midVal}));
+  midRow.innerHTML="";
+  const midWraps=state.middles.map(m=>{
+    const w=document.createElement("div");
+    w.className="mid-wrap";
+    w.innerHTML=`<span class="mid-tag">${m.label} 中项</span>
+      <div class="mid-ball"><span class="num">${fmt(m.value)}</span></div>`;
+    midRow.appendChild(w);
+    return w;
+  });
+  await wait(120);
+  midWraps.forEach((w,i)=>{
+    const r=w.getBoundingClientRect();
+    const dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
+    w.animate([
+      {transform:`translate(${dx}px,${dy}px) scale(0)`,opacity:0},
+      {transform:`translate(${dx*.12}px,${dy*.12}px) scale(1.15)`,opacity:1,offset:.7},
+      {transform:"translate(0,0) scale(1)",opacity:1}
+    ],{duration:600,delay:i*70,easing:"cubic-bezier(.34,1.56,.64,1)",fill:"backwards"});
+  });
+
+  // 5. 公式卡
+  const terms=idxs.map(i=>"a"+subIdx(i+1)).join(kind==="sum"?" + ":" × ");
+  const opSym=kind==="sum"?"=":"=";
+  formula.textContent=kind==="sum"
+    ? `${terms} = ${fmt(total)} = ${count} × ${midLabel}（每个中项球 = ${fmt(midVal)}）`
+    : `${terms} = ${fmt(total)} = ${midLabel}${count>2?("^"+count):"²"}（几何中项 = ${fmt(midVal)}）`;
+  if(kind==="prod"&&count===2){
+    formula.textContent=`${terms} = ${fmt(total)}，几何中项 ${midLabel} = √${fmt(total)} = ${fmt(midVal)}`;
+  }
+  formula.classList.add("show");
+
+  await wait(600+count*70);
+  state.busy=false;refreshButtons();
+}
+
+/* ---------- 求和重置：撤回中项，恢复原球 ---------- */
+async function resetSum(){
+  if(state.busy||!state.middles.length)return;
+  state.busy=true;refreshButtons();
+  const idxs=[...state.selected].sort((a,b)=>a-b);
+  const wraps=[...midRow.children];
+  // 中项球：苹果式缩小撤回（原路返回合并点）
+  let cx,cy;
+  if(idxs.length){
+    const rects=idxs.map(i=>ballRow.children[i].querySelector(".ball").getBoundingClientRect());
+    cx=rects.reduce((s,r)=>s+r.left+r.width/2,0)/rects.length;
+    cy=rects.reduce((s,r)=>s+r.top+r.height/2,0)/rects.length;
+  }else{
+    const r=ballRow.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;
+  }
+  const anims=wraps.map((w,i)=>{
+    const r=w.getBoundingClientRect();
+    return w.animate([
+      {transform:"translate(0,0) scale(1)",opacity:1},
+      {transform:`translate(${cx-(r.left+r.width/2)}px,${cy-(r.top+r.height/2)}px) scale(0)`,opacity:0}
+    ],{duration:450,delay:(wraps.length-1-i)*60,easing:"cubic-bezier(.5,0,.75,.4)",fill:"forwards"}).finished;
+  });
+  formula.classList.remove("show");
+  await Promise.all(anims).catch(()=>{});
+  midRow.innerHTML="";state.middles=[];
+  // 恢复原球选中态：缩回再弹回
+  idxs.forEach((i,k)=>{
+    const wrap=ballRow.children[i],ball=wrap.querySelector(".ball");
+    setTimeout(()=>{
+      wrap.classList.remove("selected");ball.classList.remove("selected");
+      ball.animate([{transform:"scale(.7)"},{transform:"scale(1)"}],{duration:340,easing:"cubic-bezier(.34,1.56,.64,1)"});
+    },k*50);
+  });
+  state.selected.clear();
+  await wait(400+idxs.length*50);
+  state.busy=false;refreshButtons();
+}
+
+/* ---------- 数列重置：全部吸回机器 ---------- */
+async function retractAll(clearType=true){
+  const c=screenCenter();
+  machine.classList.add("working");
+  const jobs=[];
+  [...ballRow.children].forEach((w,i)=>{
+    const r=w.getBoundingClientRect();
+    jobs.push(w.animate([
+      {transform:"translate(0,0) scale(1)",opacity:1},
+      {transform:`translate(${c.x-(r.left+r.width/2)}px,${c.y-(r.top+r.height/2)}px) scale(0)`,opacity:.6}
+    ],{duration:480,delay:i*45,easing:"cubic-bezier(.5,0,.75,.4)",fill:"forwards"}).finished);
+  });
+  [...midRow.children].forEach((w,i)=>{
+    const r=w.getBoundingClientRect();
+    jobs.push(w.animate([
+      {transform:"translate(0,0) scale(1)",opacity:1},
+      {transform:`translate(${c.x-(r.left+r.width/2)}px,${c.y-(r.top+r.height/2)}px) scale(0)`,opacity:.6}
+    ],{duration:420,delay:i*45,easing:"cubic-bezier(.5,0,.75,.4)",fill:"forwards"}).finished);
+  });
+  formula.classList.remove("show");
+  await Promise.all(jobs).catch(()=>{});
+  ballRow.innerHTML="";midRow.innerHTML="";
+  state.seq=[];state.selected.clear();state.middles=[];
+  if(clearType)state.type=null;
+  hint.style.display="";
+  await wait(200);
+  machine.classList.remove("working");
+}
+async function resetSeq(){
+  if(state.busy||(!state.seq.length&&!state.middles.length))return;
+  state.busy=true;refreshButtons();
+  await retractAll(true);
+  state.busy=false;refreshButtons();
+}
+
+/* ---------- 功能栏收起/展开（苹果式缩放） ---------- */
+$("#btnCollapse").addEventListener("click",()=>{
+  $("#toolbar").classList.add("hidden-bar");
+  setTimeout(()=>$("#btnExpand").classList.add("show"),220);
+});
+$("#btnExpand").addEventListener("click",()=>{
+  $("#btnExpand").classList.remove("show");
+  $("#toolbar").classList.remove("hidden-bar");
+});
+
+/* ---------- 事件绑定 ---------- */
+$("#btnArith").addEventListener("click",()=>generate("arith"));
+$("#btnGeom").addEventListener("click",()=>generate("geom"));
+$("#btnSum").addEventListener("click",()=>doOp("sum"));
+$("#btnProd").addEventListener("click",()=>doOp("prod"));
+$("#btnResetSeq").addEventListener("click",resetSeq);
+$("#btnResetSum").addEventListener("click",resetSum);
+refreshButtons();
+})();
+</script>
+</body>
+</html>
