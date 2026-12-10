@@ -279,7 +279,7 @@ body{
 #boards.pk .board-wrap{width:min(44.5vw,640px,calc((100vh - 230px) * var(--cr)))}
 
 /* ============ 3D 立体小球（图1风格，非玻璃） ============ */
-.ball{aspect-ratio:1;display:flex}
+.ball{aspect-ratio:1;display:flex;min-width:0;min-height:0}
 .ball-glass{
   position:relative;width:100%;border-radius:50%;cursor:pointer;
   display:flex;align-items:center;justify-content:center;
@@ -633,10 +633,13 @@ body{
 /* 知识难度图贴：贴在“知识难度”右侧 */
 #sticker-level{left:auto;right:-124px;top:50%;width:102px;height:102px;margin-top:-51px;--rot:-4deg;transform:rotate(-4deg)}
 @media (max-width:940px){
-  #sticker-level{right:6px;width:64px;height:64px;margin-top:-32px;border-width:2px;border-radius:16px}
+  #sticker-level{right:-72px;width:64px;height:64px;margin-top:-32px;border-width:2px;border-radius:16px}
   .fig-c{display:none}
   .wpn.orb{width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin}
   .wpn.trail{width:40vmin}
+}
+@media (max-width:520px){
+  #sticker-level{right:2px;width:52px;height:52px;margin-top:-26px;border-radius:14px}
 }
 
 /* ==================================================================
@@ -674,9 +677,11 @@ body{
              inset 0 0 20px rgba(255,255,255,.16);
   transition:transform .6s var(--silky);
 }
-/* 极光色块：蜜桃 / 琥珀 / 玫粉，缓慢漂移 */
+/* 极光色块：蜜桃 / 琥珀 / 玫粉，缓慢漂移
+   注意：iPad / Safari 上父元素 overflow:hidden + backdrop-filter 经常裁不住子层，
+   所以这里让色块自己带圆角、并且不再向外撑出，保证任何浏览器都是胶囊形 */
 .dd-btn::before{
-  content:"";position:absolute;inset:-40% -8%;z-index:-1;pointer-events:none;
+  content:"";position:absolute;inset:-2px;border-radius:inherit;z-index:-1;pointer-events:none;
   background:
     radial-gradient(44% 64% at 12% 60%,rgba(255,176,80,1),rgba(255,176,80,0) 63%),
     radial-gradient(38% 58% at 44% 16%,rgba(255,234,170,1),rgba(255,234,170,0) 61%),
@@ -686,14 +691,15 @@ body{
   animation:auroraDrift 18s ease-in-out infinite alternate;
 }
 @keyframes auroraDrift{
-  0%{transform:translate3d(-3%,2%,0) scale(1.02)}
-  50%{transform:translate3d(4%,-3%,0) scale(1.1)}
-  100%{transform:translate3d(7%,1%,0) scale(1.04)}
+  0%{transform:translate3d(-1.4%,1%,0) scale(1)}
+  50%{transform:translate3d(1.6%,-1.2%,0) scale(1.035)}
+  100%{transform:translate3d(2.4%,0.8%,0) scale(1.01)}
 }
 /* 底部强白爆光，轻脉冲 */
 .dd-btn::after{
-  content:"";position:absolute;left:16%;right:16%;bottom:-17%;height:50%;z-index:-1;pointer-events:none;
-  background:radial-gradient(60% 100% at 50% 100%,rgba(255,255,255,.95),rgba(255,255,255,.4) 46%,rgba(255,255,255,0) 70%);
+  content:"";position:absolute;left:12%;right:12%;bottom:0;height:56%;z-index:-1;pointer-events:none;
+  border-radius:999px;
+  background:radial-gradient(60% 100% at 50% 96%,rgba(255,255,255,.95),rgba(255,255,255,.4) 46%,rgba(255,255,255,0) 70%);
   filter:blur(5px);
   animation:burstPulse 3.4s ease-in-out infinite;
 }
@@ -754,6 +760,26 @@ body{
 .modal-btn{transition:transform .5s var(--silky),box-shadow .4s var(--smooth)}
 .modal-btn:hover{transform:scale(1.12) translateY(-3px)}
 .dd-item{transition:opacity .3s var(--smooth),transform .45s var(--silky),background .2s}
+
+/* ================= 平板适配：棋盘按"真实可用高度"定宽，小球绝不越界 ================= */
+#boards .board-wrap{max-width:95vw}
+#boards.solo.d-easy .board-wrap{width:min(840px,94vw,var(--bd-w,calc((100vh - 200px) * var(--cr))))}
+#boards.solo.d-gold .board-wrap{width:min(640px,94vw,var(--bd-w,calc((100vh - 230px) * var(--cr))))}
+#boards.solo.d-king .board-wrap{width:min(800px,95vw,var(--bd-w,calc((100vh - 230px) * var(--cr))))}
+#boards.pk .board-wrap{width:min(44.5vw,640px,var(--bd-w,calc((100vh - 230px) * var(--cr))))}
+/* 矮屏时收紧间距与标题，给小球让出高度 */
+@media (max-height:860px){
+  #boards{padding-top:6px}
+  .board-head{margin-bottom:8px}
+  .board-head span{padding:3px 11px;font-size:13px}
+  .board{padding:0}
+}
+@media (max-height:760px){
+  .board{gap:clamp(6px,.8vw,10px)}
+  #topbar{padding:6px 12px}
+  .icon-btn{width:40px;height:40px}
+  #game-title{font-size:16px}
+}
 .dd-item:hover{background:rgba(255,255,255,.56);transform:translateX(4px)}
 </style>
 </head>
@@ -1761,7 +1787,7 @@ class Board {
       '<div class="board-head">' +
       (label ? '<span class="board-label">' + label + '</span>' : '<span style="background:none;box-shadow:none"></span>') +
       '<span class="board-count">剩余 ' + this.total + ' / ' + this.total + '</span></div>' +
-      '<div class="board" style="grid-template-columns:repeat(' + diff.cols + ',1fr)"></div>';
+      '<div class="board" style="grid-template-columns:repeat(' + diff.cols + ',minmax(0,1fr))"></div>';
     this.wrap = wrapEl;
     this.grid = wrapEl.querySelector(".board");
     this.countEl = wrapEl.querySelector(".board-count");
@@ -1772,6 +1798,7 @@ class Board {
     balls.forEach(b => {
       const cell = document.createElement("div");
       cell.className = "ball";
+      cell.dataset.tex = b.tex;
       cell.innerHTML = '<div class="ball-glass"><span class="tex"></span></div>';
       this.grid.appendChild(cell);
       const obj = { el: cell, glass: cell.querySelector(".ball-glass"), val: b.val, dead: false };
@@ -1883,6 +1910,8 @@ function buildGame() {
   }
 
   $("#timer").textContent = "00:00";
+  fitBoardToScreen();                                   // 每次换难度/换模式都重新算板宽
+  requestAnimationFrame(fitBoardToScreen);
 }
 
 /* ---------- 3 秒 Q 弹倒计时 ---------- */
@@ -2170,6 +2199,72 @@ window.addEventListener("load", () => setTimeout(welcomeOnce, 350));
 /* ---------- 玻璃面注册（仅少量 UI 面，保证性能） ---------- */
 LG.register(() => [$("#home-panel")], { strength: 118, scales: [28, 34, 40], blur: 0.8 });
 LG.register(() => Array.from(document.querySelectorAll(".dd-btn")), { strength: 132, scales: [24, 30, 36], blur: 0.68 });
+
+/* 板宽变化后重新按小球实际宽度排文字，避免长公式被裁掉 */
+function refitBoardText() {
+  document.querySelectorAll("#boards .ball").forEach(cell => {
+    const t = cell.dataset.tex;
+    const span = cell.querySelector(".tex");
+    if (t == null || !span) return;
+    renderTex(span, t, cell.clientWidth * 0.9);
+  });
+}
+
+/* ---------- 棋盘自适应：用真实可用高度反推板宽（iPad/Safari 的 100vh 会偏大） ---------- */
+function fitBoardToScreen() {
+  const boards = document.getElementById("boards");
+  const gameEl = document.getElementById("game");
+  if (!boards || !gameEl || gameEl.classList.contains("hidden")) return;
+  const wrap = boards.querySelector(".board-wrap");
+  const board = wrap && wrap.querySelector(".board");
+  if (!wrap || !board) return;
+  const root = document.documentElement;
+  const startW = boards.querySelector(".board").offsetWidth;
+  // iPad/Safari 里 100vh 常把被工具栏盖住的区域也算进来，所以再用“真正看得见的高度”夹一次
+  const rect = boards.getBoundingClientRect();
+  const visH = (window.visualViewport && window.visualViewport.height) || window.innerHeight || rect.bottom;
+  const visAvail = visH - Math.max(0, rect.top) - 6;
+  const avail = Math.min(boards.clientHeight, visAvail) - 12;
+  if (!avail || avail < 140) return;
+
+  // 先放开到上限，让 CSS 自身的 min(px, vw) 决定“最宽能多宽”，再按高度逐轮收回。
+  // 用实测高度迭代，而不是线性估算，公式/分数球、不同字体的行高差都能自动兜住。
+  root.style.setProperty("--bd-w", "2600px");
+  const padH = () => Math.max(0, wrap.offsetWidth - board.offsetWidth);
+  const chromeV = () => Math.max(0, wrap.offsetHeight - board.offsetHeight);
+  let target = avail - chromeV();
+  let bw = board.offsetWidth;
+  let bh = board.offsetHeight;
+
+  for (let i = 0; i < 5; i++) {
+    if (!bh || bh <= target + 1 || target < 60) break;
+    const k = Math.max(0.3, target / bh);
+    const out = Math.max(190, Math.floor(bw * k + padH()));
+    root.style.setProperty("--bd-w", out + "px");
+    target = avail - chromeV();                            // 板宽变化后表头高度可能变
+    bw = board.offsetWidth;
+    bh = board.offsetHeight;
+  }
+
+  // 兜底：整体仍超出可用高度时，直接按剩余比例再收一次，保证绝不出框
+  if (bh > target && bh > 0) {
+    const out = Math.max(150, Math.floor(bw * (target / bh)) + padH());
+    root.style.setProperty("--bd-w", out + "px");
+  }
+  if (Math.abs(board.offsetWidth - startW) > 2) refitBoardText();  // 宽度真变了才重排文字，避免拖动窗口时卡
+}
+
+(function initBoardFit() {
+  const boards = document.getElementById("boards");
+  if (!boards) return;
+  let raf = 0;
+  const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitBoardToScreen); };
+  if (window.ResizeObserver) new ResizeObserver(run).observe(boards);
+  window.addEventListener("resize", run);
+  window.addEventListener("orientationchange", () => setTimeout(run, 260));
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", run);
+  run();
+})();
 
 /* ---------- 胶囊按钮：光斑跟随鼠标 + 顶部高光层 ---------- */
 document.querySelectorAll(".dd-btn").forEach(btn => {
