@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单位圆 · 三角函数生成动画</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: radial-gradient(1200px 700px at 30% 20%, #101828 0%, #060a12 60%, #04060b 100%);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#e8eef8; padding:24px 16px; user-select:none;
+  }
+  h1 { font-size:20px; font-weight:600; letter-spacing:1px; margin-bottom:4px;
+    background:linear-gradient(90deg,#4fc3f7,#b388ff,#ff6f61);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { font-size:12px; color:#7c8aa5; margin-bottom:14px; }
+  .stage { width:100%; max-width:1000px; position:relative; }
+  canvas {
+    width:100%; display:block; border-radius:16px; cursor:grab;
+    background:rgba(13,20,34,0.85);
+    border:1px solid rgba(90,140,220,0.18);
+    box-shadow:0 0 60px rgba(70,120,255,0.08), inset 0 0 80px rgba(40,80,200,0.06);
+    touch-action:none;
+  }
+  .bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:16px; max-width:1000px; width:100%; }
+  button {
+    background:rgba(79,195,247,0.1); color:#4fc3f7; border:1px solid rgba(79,195,247,0.4);
+    padding:6px 18px; border-radius:10px; font-size:13px; cursor:pointer; transition:all .2s;
+  }
+  button:hover { background:rgba(79,195,247,0.22); box-shadow:0 0 14px rgba(79,195,247,0.3); }
+  .tog {
+    font-size:13px; padding:4px 14px; border-radius:10px; cursor:pointer;
+    border:1px solid; transition:all .2s; font-family:ui-monospace,monospace;
+  }
+  .tog.off { opacity:.35; filter:grayscale(.8); }
+  .t-sin { color:#4fc3f7; border-color:rgba(79,195,247,.5); }
+  .t-cos { color:#ff8a75; border-color:rgba(255,138,117,.5); }
+  .t-tan { color:#ffc24b; border-color:rgba(255,194,75,.5); }
+  label { font-size:13px; color:#8fa2c0; display:flex; align-items:center; gap:8px; }
+  input[type=range] { accent-color:#4fc3f7; width:110px; }
+  .read { display:flex; gap:22px; margin-top:12px; font-size:14px; font-family:ui-monospace,monospace; flex-wrap:wrap; max-width:1000px; width:100%; min-height:20px; }
+  .read b { font-weight:500; }
+  button.act { background:rgba(74,222,128,0.18); color:#4ade80; border-color:rgba(74,222,128,0.55); }
+  .preset { padding:3px 10px; font-size:12px; color:#b8c8e8; border-color:rgba(120,150,200,0.3); }
+  .preset:hover { color:#4ade80; border-color:rgba(74,222,128,0.5); box-shadow:0 0 10px rgba(74,222,128,0.2); }
+</style>
+</head>
+<body>
+<h1>单位圆 · 三角函数的诞生</h1>
+<p class="sub">角度范围 -2π ~ 4π · 三个周期同一坐标系 · 拖动 P 点自由旋转</p>
+<div class="stage"><canvas id="cv" width="1000" height="560"></canvas></div>
+<div class="bar">
+  <button id="play">暂停</button>
+  <label>速度 <input id="speed" type="range" min="1" max="10" value="4"></label>
+  <button id="full">显示完整图像</button>
+  <span id="tb-sin" class="tog t-sin">sin x</span>
+  <span id="tb-cos" class="tog t-cos">cos x</span>
+  <span id="tb-tan" class="tog t-tan">tan x</span>
+</div>
+<div class="bar" style="margin-top:8px;">
+  <label style="white-space:nowrap;">特征角定位</label>
+  <button class="preset" data-k="-4">-2π</button>
+  <button class="preset" data-k="-3">-3π/2</button>
+  <button class="preset" data-k="-2">-π</button>
+  <button class="preset" data-k="-1">-π/2</button>
+  <button class="preset" data-k="0">0</button>
+  <button class="preset" data-k="1">π/2</button>
+  <button class="preset" data-k="2">π</button>
+  <button class="preset" data-k="3">3π/2</button>
+  <button class="preset" data-k="4">2π</button>
+  <button class="preset" data-k="5">5π/2</button>
+  <button class="preset" data-k="6">3π</button>
+  <button class="preset" data-k="7">7π/2</button>
+  <button class="preset" data-k="8">4π</button>
+</div>
+<div class="read" id="read"></div>
+<script>
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const W = 1000, H = 560;
+// 高分屏适配：物理像素放大 DPR 倍，绘制仍用 W×H 逻辑坐标，文字与线条不再被拉伸模糊
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+cv.width = W * DPR; cv.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const cx = 200, cy = 285, R = 158;
+const gx0 = 390, gx1 = 975, gy0 = 285, gAmp = 158;
+const TAU = Math.PI * 2;
+const MINA = -TAU, MAXA = 2 * TAU;          // 范围 [-2π, 4π]
+const SPAN = MAXA - MINA;                    // 6π
+const COL = {
+  sin: '#4fc3f7', cos: '#ff8a75', tan: '#ffc24b',
+  fg: '#e8eef8', mut: '#5f7089',
+  tickMajor: '#ffffff', tickMinor: '#cfe2ff',
+  grid: 'rgba(120,160,230,0.10)'
+};
+let ang = MINA, lastAng = MINA;
+// 曲线生成起点：视频进度定位时为 MINA（显示左侧），手动拖 P 时为拖动落点（左侧清空）
+let curveFrom = MINA;
+let playing = true, wasPlaying = true, speed = 4, dragging = false, dragMode = 'circle';
+let dashOff = 0, pulse = 0;
+let fade = 1, fadeDir = 0;
+let needsFullCurve = true;
+const show = { sin: true, cos: true, tan: true };
+const effects = [];
+const toGx = a => gx0 + (gx1 - gx0) * (a - MINA) / SPAN;
+const fnVal = (k, a) => k === 'sin' ? Math.sin(a) : k === 'cos' ? Math.cos(a) : Math.tan(a);
+
+/* ---------- 离屏图层（性能关键） ---------- */
+const staticLayer = document.createElement('canvas');
+staticLayer.width = W * DPR; staticLayer.height = H * DPR;
+const sctx = staticLayer.getContext('2d');
+sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const curveLayer = document.createElement('canvas');
+curveLayer.width = W * DPR; curveLayer.height = H * DPR;
+const cctx = curveLayer.getContext('2d');
+cctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+function stText(c, str, x, y, color, align='left', size=13, bold=false){
+  c.font = (bold?'600 ':'') + size + 'px -apple-system,"PingFang SC",sans-serif';
+  c.fillStyle = color; c.textAlign = align;
+  c.fillText(str, x, y);
+}
+function piLabel(a){
+  const n = Math.round(a / (Math.PI / 2));
+  if (n === 0) return '0';
+  const s = n < 0 ? '-' : '', m = Math.abs(n);
+  if (m % 2 === 0){ const k = m / 2; return k === 1 ? s + 'π' : s + k + 'π'; }
+  return m === 1 ? s + 'π/2' : s + m + 'π/2';
+}
+/* 双层描边 / 双层圆点模拟辉光（比 shadowBlur 便宜得多，全程不卡） */
+function layerGlowStroke(c, color, width, fn){
+  c.save();
+  c.strokeStyle = color; c.lineJoin = 'round'; c.lineCap = 'round';
+  c.globalAlpha = 0.3; c.lineWidth = width + 4.5;
+  c.beginPath(); fn(); c.stroke();
+  c.globalAlpha = 1; c.lineWidth = width;
+  c.beginPath(); fn(); c.stroke();
+  c.restore();
+}
+function buildStatic(){
+  const c = sctx;
+  c.clearRect(0, 0, W, H);
+  // 背景网格
+  c.strokeStyle = COL.grid; c.lineWidth = 0.6;
+  c.beginPath();
+  for (let i = 0; i <= 12; i++){
+    const x = gx0 + (gx1-gx0)*i/12;
+    c.moveTo(x, 45); c.lineTo(x, H-55);
+  }
+  for (let y = 60; y <= H-60; y += (H-120)/6){ c.moveTo(gx0-10, y); c.lineTo(gx1+10, y); }
+  c.stroke();
+  // 圆区域坐标轴（醒目）
+  c.strokeStyle = 'rgba(190,220,255,0.7)'; c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(cx - R - 24, cy); c.lineTo(cx + R + 24, cy);
+  c.moveTo(cx, cy - R - 24); c.lineTo(cx, cy + R + 24);
+  c.stroke();
+  // 图像 x 轴 + x=0 处 y 轴（醒目）
+  const xZero = toGx(0);
+  c.beginPath(); c.moveTo(gx0, gy0); c.lineTo(gx1 + 10, gy0); c.stroke();
+  c.strokeStyle = 'rgba(200,225,255,0.85)';
+  c.beginPath(); c.moveTo(xZero, gy0 - gAmp); c.lineTo(xZero, gy0 + gAmp); c.stroke();
+  // 刻度：每 π/2 一格，π 的倍数加粗提亮
+  c.strokeStyle = 'rgba(190,220,255,0.75)'; c.lineWidth = 1.4;
+  for (let i = 0; i <= 12; i++){
+    const a = MINA + i * Math.PI / 2, x = toGx(a);
+    c.beginPath(); c.moveTo(x, gy0 - 4); c.lineTo(x, gy0 + 4); c.stroke();
+    if (i % 2 === 0) stText(c, piLabel(a), x, gy0 + 22, COL.tickMajor, 'center', 13, true);
+    else stText(c, piLabel(a), x, gy0 + 20, COL.tickMinor, 'center', 12);
+  }
+  stText(c, '1', xZero + 6, gy0 - gAmp + 4, COL.tickMinor, 'left', 12);
+  stText(c, '-1', xZero + 6, gy0 + gAmp + 4, COL.tickMinor, 'left', 12);
+  // 横轴右端轴名 x、纵轴上端点轴名 y（解析式在动态层按选中项绘制）
+  stText(c, 'x', gx1 + 6, gy0 + 5, COL.tickMajor, 'left', 15, true);
+  stText(c, 'y', xZero - 8, gy0 - gAmp - 2, COL.tickMajor, 'right', 15, true);
+  // 单位圆（外发光，静态一次）
+  layerGlowStroke(c, 'rgba(150,190,255,0.95)', 2.5, () => c.arc(cx, cy, R, 0, TAU));
+  stText(c, '单位圆（拖动 P 自由旋转，支持负角）', cx, cy + R + 34, COL.mut, 'center', 12);
+  stText(c, '函数图像 · 范围 -2π ~ 4π（可在曲线上拖动）', (gx0 + gx1) / 2, gy0 + gAmp + 34, COL.mut, 'center', 12);
+}
+
+/* ---------- 曲线层：双层描边辉光，增量绘制 ---------- */
+function drawCurveSeg(c, k, aFrom, aTo){
+  const build = () => {
+    c.beginPath();
+    let started = false;
+    const step = 0.008;
+    for (let a = aFrom; a <= aTo + 1e-9; a += step){
+      let v = fnVal(k, a);
+      if (k === 'tan'){
+        const half = Math.PI/2 + Math.PI * Math.round((a - Math.PI/2) / Math.PI);
+        if (Math.abs(a - half) < 0.055){ started = false; continue; }
+        v = Math.max(-2.6, Math.min(2.6, v));
+      }
+      const X = toGx(a), Y = gy0 - v * gAmp;
+      if (!started){ c.moveTo(X, Y); started = true; } else c.lineTo(X, Y);
+    }
+  };
+  layerGlowStroke(c, COL[k], 2.5, build);
+}
+function rebuildCurves(){
+  cctx.clearRect(0, 0, W, H);
+  // 视频进度语义：从 curveFrom（起点）画到当前角度；按 -2π 时起点=当前，左侧无图像
+  const lo = showFull ? MINA : Math.min(curveFrom, ang);
+  const hi = showFull ? MAXA : Math.max(curveFrom, ang);
+  for (const k of ['sin','cos','tan'])
+    if (show[k]) drawCurveSeg(cctx, k, lo, hi);
+  needsFullCurve = false;
+}
+
+/* ---------- 交互 ---------- */
+function evtPos(e){
+  const r = cv.getBoundingClientRect();
+  return { x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height };
+}
+function wrapDelta(d){
+  while (d > Math.PI) d -= TAU;
+  while (d < -Math.PI) d += TAU;
+  return d;
+}
+// 圆内任何位置都优先按圆拖动，彻底解决 P 在最右侧时拖不动的问题
+function onCircle(p){
+  return p.x < cx + R + 30 && Math.hypot(p.x - cx, p.y - cy) < R + 30;
+}
+function setFromPointer(e){
+  const p = evtPos(e), prev = ang;
+  if (dragMode === 'graph'){
+    ang = Math.max(MINA, Math.min(MAXA, (p.x - gx0) / (gx1 - gx0) * SPAN + MINA));
+  } else {
+    // 直接用指针方向定位，并选离当前角度最近的周期表示（支持负角/多圈）
+    const a = Math.atan2(-(p.y - cy), p.x - cx);
+    let best = a, bestD = Infinity;
+    for (let k = -2; k <= 2; k++){
+      const cand = a + k * TAU;
+      if (cand < MINA - 1e-6 || cand > MAXA + 1e-6) continue;
+      const d = Math.abs(cand - ang);
+      if (d < bestD){ bestD = d; best = cand; }
+    }
+    ang = Math.max(MINA, Math.min(MAXA, best));
+  }
+  // 手动拖动 = 设定新的播放起点：左侧不显示，按播放后只从此处向右生成
+  curveFrom = ang;
+  // ★ 拖动当下检测特征点，不用等动画循环
+  if (ang !== prev) checkFeaturePoints(prev, ang);
+}
+cv.addEventListener('pointerdown', e => {
+  const p = evtPos(e);
+  // 手动交互立即接管：取消任何淡入淡出，防止"没动画"
+  fade = 1; fadeDir = 0;
+  dragMode = onCircle(p) ? 'circle' : 'graph';
+  dragging = true; wasPlaying = playing; playing = false;
+  cv.style.cursor = 'grabbing'; cv.setPointerCapture(e.pointerId);
+  setFromPointer(e); e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  if (!dragging){
+    const p = evtPos(e);
+    cv.style.cursor = onCircle(p) || p.x > gx0 - 50 ? 'grab' : 'default';
+    return;
+  }
+  setFromPointer(e);
+});
+const endDrag = () => {
+  if(!dragging) return;
+  dragging=false; playing=wasPlaying; cv.style.cursor='grab';
+};
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+
+document.getElementById('play').addEventListener('click', function(){
+  playing = !playing;
+  if (playing){ fade = 1; fadeDir = 0; }   // 避免停在淡出状态导致曲线看不见
+  this.textContent = playing ? '暂停' : '播放';
+});
+document.getElementById('speed').addEventListener('input', function(){ speed = +this.value; });
+for (const k of ['sin','cos','tan']){
+  const el = document.getElementById('tb-' + k);
+  el.addEventListener('click', () => {
+    show[k] = !show[k]; el.classList.toggle('off', !show[k]);
+    needsFullCurve = true;
+  });
+}
+// 显示完整图像开关
+let showFull = false;
+const fullBtn = document.getElementById('full');
+fullBtn.addEventListener('click', () => {
+  showFull = !showFull;
+  fullBtn.classList.toggle('act', showFull);
+  fullBtn.textContent = showFull ? '完整图像：开' : '显示完整图像';
+  needsFullCurve = true;
+});
+// 特征角定位：相当于视频进度条 —— 显示从起点(-2π)到该位置的左侧已播图像，保持原播放状态
+document.querySelectorAll('.preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const prev = ang;
+    curveFrom = MINA;                 // 回到视频起点，左侧已播部分全部显示
+    fade = 1; fadeDir = 0;
+    ang = Number(btn.dataset.k) * Math.PI / 2;
+    needsFullCurve = true;
+    if (ang !== prev) checkFeaturePoints(prev, ang);
+  });
+});
+
+/* ---------- 绘制工具（无 shadowBlur，双层模拟辉光） ---------- */
+function glowStroke(color, blur, width, fn){
+  layerGlowStroke(ctx, color, width, fn);
+}
+function glowDot(x, y, r, color, blur){
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.25;
+  ctx.beginPath(); ctx.arc(x, y, r + 5, 0, TAU); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function text(str, x, y, color, align='left', size=13, bold=false, alpha=1){
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = (bold?'600 ':'') + size + 'px -apple-system,"PingFang SC",sans-serif';
+  ctx.fillStyle = color; ctx.textAlign = align;
+  ctx.fillText(str, x, y);
+  ctx.restore();
+}
+/* 强调动画专用：弹出缩放 + 白芯彩边发光标签 */
+function glowLabel(str, x, y, color, k){
+  let s;
+  if (k < 0.26) s = 0.35 + 1.0 * (k / 0.26);      // 弹出放大到 1.35
+  else s = 1.35 - 0.35 * ((k - 0.26) / 0.74);       // 回落稳定到 1
+  const alpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+  ctx.save();
+  ctx.translate(x, y - 18 - k * 12);
+  ctx.scale(s, s);
+  ctx.globalAlpha = alpha;
+  ctx.font = '700 15px -apple-system,"PingFang SC",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha * 0.3; ctx.lineWidth = 7; ctx.strokeText(str, 0, 0);  // 柔光
+  ctx.globalAlpha = alpha;       ctx.lineWidth = 2.5; ctx.strokeText(str, 0, 0); // 彩边
+  ctx.fillStyle = '#ffffff';     ctx.fillText(str, 0, 0);                        // 亮芯
+  ctx.restore();
+}
+
+/* ---------- 特征点强调（播放与拖动都触发） ---------- */
+function checkFeaturePoints(prev, cur){
+  const q = Math.PI / 2;
+  let lo = Math.floor(Math.min(prev, cur) / q) + 1;
+  let hi = Math.floor(Math.max(prev, cur) / q);
+  let count = 0;
+  for (let k = lo; k <= hi && count < 6; k++, count++){
+    const a = k * q;
+    if (a < MINA - 1e-6 || a > MAXA + 1e-6) continue;
+    for (const fn of ['sin','cos']){
+      if (!show[fn]) continue;
+      const v = fnVal(fn, a);
+      if (effects.length > 24) effects.shift();
+      // 预生成迸发粒子方向与速度，圆上点与图像点共用（两侧同步）
+      const parts = [];
+      for (let j = 0; j < 9; j++)
+        parts.push({ a: j * TAU / 9 + Math.random() * 0.35, s: 0.55 + Math.random() * 0.9 });
+      effects.push({
+        t: 0, color: COL[fn],
+        gx: toGx(a), gy: gy0 - v * gAmp,
+        px: cx + R * Math.cos(a), py: cy - R * Math.sin(a),
+        label: v > 0.5 ? '1' : v < -0.5 ? '-1' : '0',
+        parts, seed: Math.random() * TAU
+      });
+    }
+  }
+}
+
+/* ---------- 主绘制 ---------- */
+let readCache = '';
+function draw(dt){
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(staticLayer, 0, 0, W, H);
+
+  // 每帧按当前角度全量重画曲线层：彻底避免增量绘制在拖动/跳转后漏画
+  rebuildCurves();
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.drawImage(curveLayer, 0, 0, W, H);
+  ctx.restore();
+
+  const px = cx + R * Math.cos(ang), py = cy - R * Math.sin(ang);
+
+  // tan 渐近线
+  if (show.tan){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,194,75,0.4)'; ctx.setLineDash([5,5]); ctx.lineWidth = 1;
+    for (let a = -Math.PI*1.5; a <= MAXA; a += Math.PI){
+      ctx.beginPath(); ctx.moveTo(toGx(a), gy0 - gAmp - 8); ctx.lineTo(toGx(a), gy0 + gAmp + 8); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 投影虚线
+  ctx.save();
+  ctx.strokeStyle = 'rgba(160,185,220,0.5)'; ctx.setLineDash([3,4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, py); ctx.stroke();
+  ctx.restore();
+
+  const hx = toGx(ang);
+  // ★ sin 引导线：P → sin 曲线端点（水平，纵坐标 = sin x）
+  if (show.sin){
+    const hy = gy0 - Math.sin(ang) * gAmp;
+    ctx.save();
+    ctx.strokeStyle = COL.sin; ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 6]); ctx.lineDashOffset = -dashOff;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.restore();
+    glowDot(hx, hy, 4.5, COL.sin, 14);
+  }
+  // ★ cos 引导线（L 形）：横坐标点 → 拐角 → cos 曲线端点
+  if (show.cos){
+    const hy = gy0 - Math.cos(ang) * gAmp;
+    ctx.save();
+    ctx.strokeStyle = COL.cos; ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]); ctx.lineDashOffset = -dashOff;
+    ctx.beginPath();
+    ctx.moveTo(px, cy);
+    ctx.lineTo(px, hy);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+    ctx.restore();
+    glowDot(px, hy, 3, COL.cos, 8);
+    glowDot(hx, hy, 4.5, COL.cos, 14);
+  }
+
+  // 纵轴上端点：函数解析式标签（选中谁就用谁的颜色标注）
+  {
+    const items = [];
+    if (show.sin) items.push(['y = sin x', COL.sin]);
+    if (show.cos) items.push(['y = cos x', COL.cos]);
+    if (show.tan) items.push(['y = tan x', COL.tan]);
+    items.forEach((it, i) =>
+      text(it[0], toGx(0) + 8, gy0 - gAmp - 8 - i * 20, it[1], 'left', 14, true));
+  }
+
+  // 坐标线段与标注（只画选中的函数）
+  if (show.cos){
+    glowStroke(COL.cos, 12, 3.5, () => { ctx.moveTo(cx, cy); ctx.lineTo(px, cy); });
+    const cosMid = (cx + px) / 2;
+    const cosLabY = Math.sin(ang) >= 0 ? cy + 22 : cy - 12;
+    const cosLabX = Math.abs(px - cx) > 60 ? cosMid : (px >= cx ? px + 10 : px - 10);
+    if (Math.abs(px - cx) > 16)
+      text('cos x 横坐标', cosLabX, cosLabY, COL.cos,
+           Math.abs(px - cx) > 60 ? 'center' : (px >= cx ? 'left' : 'right'), 13, true);
+  }
+  if (show.sin){
+    glowStroke(COL.sin, 12, 3.5, () => { ctx.moveTo(cx, cy); ctx.lineTo(cx, py); });
+    if (Math.abs(py - cy) > 16)
+      text('sin x 纵坐标', cx - 10, (cy + py) / 2 + 4, COL.sin, 'right', 13, true);
+  }
+
+  // 圆心角 x：扇形 + 弧线 + 箭头 + 读数
+  const arcR = 40;
+  if (Math.abs(ang) > 0.02){
+    ctx.save();
+    ctx.fillStyle = 'rgba(124,255,158,0.18)';
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, arcR, 0, -ang, ang > 0);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    glowStroke('#7cff9e', 10, 2.5, () => ctx.arc(cx, cy, arcR, 0, -ang, ang > 0));
+    const ea = -ang;
+    const ax = cx + arcR * Math.cos(ea), ay = cy + arcR * Math.sin(ea);
+    const dir = ang > 0 ? -1 : 1;
+    ctx.save();
+    ctx.strokeStyle = '#7cff9e'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + 8 * Math.cos(ea + dir * 2.6), ay + 8 * Math.sin(ea + dir * 2.6));
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + 8 * Math.cos(ea + dir * 3.68), ay + 8 * Math.sin(ea + dir * 3.68));
+    ctx.stroke();
+    ctx.restore();
+  }
+  const midA = ang / 2;
+  const labR = arcR + 24;
+  const deg = Math.round(ang * 180 / Math.PI);
+  text('x = ' + deg + '°', cx + labR * Math.cos(midA), cy - labR * Math.sin(midA) + 4,
+       '#7cff9e', 'center', 13, true);
+
+  // 半径 + 动点 P（呼吸光圈）
+  glowStroke(COL.fg, 8, 2.5, () => { ctx.moveTo(cx, cy); ctx.lineTo(px, py); });
+  glowDot(px, py, 7, '#ffffff', 20);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,' + (0.25 + 0.2 * Math.sin(pulse)) + ')';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(px, py, 13 + 2.5 * Math.sin(pulse), 0, TAU); ctx.stroke();
+  ctx.restore();
+  const lx = px + (px >= cx ? 16 : -16);
+  text('P(cos x, sin x)', lx, py - 12, COL.fg, px >= cx ? 'left' : 'right', 13, true);
+
+  // 当前位置竖线
+  ctx.save();
+  ctx.strokeStyle = 'rgba(160,185,220,0.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(hx, gy0 - gAmp - 6); ctx.lineTo(hx, gy0 + gAmp + 6); ctx.stroke();
+  ctx.restore();
+
+  // ★ 特征点荧光强调：三层冲击波 + 旋转星芒 + 迸发粒子 + 白光核心 + 弹出标签
+  for (let i = effects.length - 1; i >= 0; i--){
+    const e = effects[i];
+    e.t += dt;
+    const life = 1150, k = e.t / life;
+    if (k >= 1){ effects.splice(i, 1); continue; }
+    const fadeK = 1 - k;
+    const eo = 1 - Math.pow(1 - k, 3);   // ease-out 进度
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 三层错峰扩散冲击波
+    for (let ring = 0; ring < 3; ring++){
+      const rk = k * 1.18 - ring * 0.13;
+      if (rk <= 0 || rk >= 1) continue;
+      const er = 1 - Math.pow(1 - rk, 2);
+      const a = (1 - rk) * (1 - ring * 0.22);
+      ctx.strokeStyle = e.color; ctx.globalAlpha = a * 0.6;
+      ctx.lineWidth = 4.2 - ring * 1.1;
+      ctx.beginPath(); ctx.arc(e.gx, e.gy, 5 + er * (34 + ring * 12), 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(e.px, e.py, 7 + er * (24 + ring * 9), 0, TAU); ctx.stroke();
+    }
+    // 旋转星芒（图像点与圆上点同步旋转外扩）
+    ctx.globalAlpha = fadeK * 0.7; ctx.lineWidth = 1.8;
+    for (const pt of [[e.gx, e.gy, 13], [e.px, e.py, 15]]){
+      for (let s = 0; s < 6; s++){
+        const a = e.seed + s * TAU / 6 + k * 0.6;
+        const ri = pt[2] * (0.35 + eo * 0.5);
+        const ro = pt[2] * (1 + eo * 2.1) * (1 - k * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(pt[0] + Math.cos(a) * ri, pt[1] + Math.sin(a) * ri);
+        ctx.lineTo(pt[0] + Math.cos(a) * ro, pt[1] + Math.sin(a) * ro);
+        ctx.stroke();
+      }
+    }
+    // 四散迸发粒子
+    ctx.fillStyle = e.color;
+    if (e.parts) for (const p of e.parts){
+      const d = eo * (16 + p.s * 28);
+      const a = p.a + k * 0.25;
+      const r = 2.4 * (1 - k * 0.6);
+      ctx.globalAlpha = fadeK * 0.95;
+      ctx.beginPath(); ctx.arc(e.gx + Math.cos(a) * d, e.gy + Math.sin(a) * d, r, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(e.px + Math.cos(a) * d, e.py + Math.sin(a) * d, r, 0, TAU); ctx.fill();
+    }
+    // 白光核心：爆亮后收敛
+    ctx.globalAlpha = fadeK * fadeK; ctx.fillStyle = '#ffffff';
+    const cr = 4.5 * (1 - k * 0.55);
+    ctx.beginPath(); ctx.arc(e.gx, e.gy, cr, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(e.px, e.py, cr, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // 弹出式数值标签
+    glowLabel(e.label, e.gx, e.gy, e.color, k);
+  }
+
+  // 读数（仅变化时更新 DOM）
+  const tanV = Math.tan(ang);
+  const html =
+    '<span>x = <b>' + (ang * 180 / Math.PI).toFixed(0) + '°</b>（' + (ang / Math.PI).toFixed(2) + 'π）</span>' +
+    (show.sin ? '<span style="color:' + COL.sin + '">sin x = <b>' + Math.sin(ang).toFixed(2) + '</b></span>' : '') +
+    (show.cos ? '<span style="color:' + COL.cos + '">cos x = <b>' + Math.cos(ang).toFixed(2) + '</b></span>' : '') +
+    (show.tan ? '<span style="color:' + COL.tan + '">tan x = <b>' + (Math.abs(tanV) > 99 ? '∞' : tanV.toFixed(2)) + '</b></span>' : '');
+  if (html !== readCache){ readCache = html; document.getElementById('read').innerHTML = html; }
+}
+
+/* ---------- 动画循环 ---------- */
+buildStatic();
+let last = 0;
+function loop(t){
+  const dt = Math.min(50, t - last); last = t;
+  const prev = ang;
+  if (playing){
+    ang += 0.00005 * speed * dt;
+    if (ang >= MAXA){ ang = MAXA; playing = false; fadeDir = -1; }
+  }
+  if (fadeDir === -1){                 // 循环过渡：淡出 → 重置 → 淡入
+    fade -= dt / 350;
+    if (fade <= 0){
+      fade = 0; ang = MINA; lastAng = MINA; curveFrom = MINA;
+      needsFullCurve = true; fadeDir = 1; playing = true;
+    }
+  } else if (fadeDir === 1){
+    fade += dt / 350;
+    if (fade >= 1){ fade = 1; fadeDir = 0; }
+  }
+  if (ang !== prev) checkFeaturePoints(prev, ang);
+  if (fade === 0 && fadeDir === 0) fade = 1;
+  dashOff += dt * 0.02;
+  pulse += dt * 0.004;
+  draw(dt);
+  lastAng = ang;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
